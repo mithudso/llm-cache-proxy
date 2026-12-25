@@ -253,6 +253,14 @@
     "patterns": []
   },
   {
+    "path": "docs/AGENT-CLIENTS.md",
+    "purpose": "Maintained project reference.",
+    "layer": "docs",
+    "exports": [],
+    "depends_on": [],
+    "patterns": []
+  },
+  {
     "path": "docs/ARCHITECTURE.md",
     "purpose": "Maintained project reference.",
     "layer": "docs",
@@ -470,6 +478,14 @@
     "patterns": []
   },
   {
+    "path": "normalize.agents.json.example",
+    "purpose": "Project configuration or reference asset.",
+    "layer": "config",
+    "exports": [],
+    "depends_on": [],
+    "patterns": []
+  },
+  {
     "path": "normalize.json.example",
     "purpose": "Project configuration or reference asset.",
     "layer": "config",
@@ -508,6 +524,17 @@
     ],
     "depends_on": [
       "lib/proxy-config.mjs",
+      "lib/proxy-validation.mjs"
+    ],
+    "patterns": []
+  },
+  {
+    "path": "proxy-agents.test.mjs",
+    "purpose": "Behavior regression fixture and assertions.",
+    "layer": "test",
+    "exports": [],
+    "depends_on": [
+      "test-helpers.mjs",
       "lib/proxy-validation.mjs"
     ],
     "patterns": []

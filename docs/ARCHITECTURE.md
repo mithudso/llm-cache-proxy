@@ -31,13 +31,13 @@ reads the same store. The benchmark uses Python's standard library.
 4. Try exact disk hit, then opt-in normalized/suffix aliases. Check TTL and any
    stored body digest before replaying bytes.
 5. Join an identical in-flight operation or forward one upstream request.
-6. Stream with backpressure, enforce a deadline, and settle aborted operations.
+6. Stream with backpressure, enforce an idle timeout, and settle aborted operations.
 7. Publish a complete bounded 200 response, record actual persistence and outcome.
 
 The legacy default key is `sha256(model + "\\n" + raw body)` when the default path
 has no additional API context. Header/query context produces a separate namespace.
 `node proxy-a.mjs key <model> <body>` computes the legacy default key only.
-Normalization substitutes selected string fields. Suffix mode also drops earlier
+Normalization substitutes selected string fields, plus text blocks with `text_blocks`. Suffix mode also drops earlier
 messages; both deliberately weaken semantic identity and remain opt-in.
 
 A stream requires a terminal SSE event frame rather than a substring in response

@@ -73,18 +73,20 @@ try {
   NORM_PATTERNS = validateNormalization(raw);
 } catch (error) { if (error.code !== 'ENOENT') configWarnings.push('CONFIG_INVALID normalize.json; normalized caching disabled'); }
 
+// With text_blocks, patterns also reach `type: "text"` blocks, which is how agent
+// clients send system and user text. Tool, thinking and media blocks never change.
+function normalizeText(value, patterns) {
+  const strip = (text) => patterns.reduce((out, re) => out.replace(re, '<NORM>'), text);
+  if (typeof value === 'string') return strip(value);
+  if (!NORM_PATTERNS.text_blocks || !Array.isArray(value)) return value;
+  return value.map((block) => block?.type === 'text' && typeof block.text === 'string' ? { ...block, text: strip(block.text) } : block);
+}
 // Returns a shallow-cloned parsed body with dynamic fields stripped per NORM_PATTERNS.
 function normalizeBody(parsed) {
   const out = { ...parsed };
-  if (typeof out.system === 'string')
-    for (const re of NORM_PATTERNS.systemRe) out.system = out.system.replace(re, '<NORM>');
+  if (out.system !== undefined) out.system = normalizeText(out.system, NORM_PATTERNS.systemRe);
   if (Array.isArray(out.messages))
-    out.messages = out.messages.map((msg) => {
-      if (typeof msg.content !== 'string') return msg;
-      let c = msg.content;
-      for (const re of NORM_PATTERNS.messageRe) c = c.replace(re, '<NORM>');
-      return c === msg.content ? msg : { ...msg, content: c };
-    });
+    out.messages = out.messages.map((msg) => msg.content === undefined ? msg : { ...msg, content: normalizeText(msg.content, NORM_PATTERNS.messageRe) });
   return out;
 }
 
@@ -402,6 +404,8 @@ function fetchUpstream(req, res, body, model, wantsStream, file, meta, bypass, s
         ur.on('aborted', () => fail('UPSTREAM_RESPONSE_ABORTED'));
         ur.on('close', () => { if (!upstreamEnded && !ur.complete) fail('UPSTREAM_RESPONSE_CLOSED'); });
         ur.on('data', ch => {
+          // Idle timeout: long agent turns stay open while the upstream keeps sending.
+          if (!settled) deadline.refresh();
           bytes += ch.length;
           if (retained && bytes <= limits.maxResponseBytes) parts.push(ch);
           else { retained = false; parts = []; }
@@ -498,11 +502,18 @@ function prometheus() {
   ].join('\n');
 }
 
+// Some agent clients cannot send custom headers, so the token also works as the client
+// API key. fetchUpstream replaces or removes all three headers before forwarding.
+const hasToken = (headers) => headers['x-cache-auth'] === AUTH || headers['x-api-key'] === AUTH ||
+  headers.authorization === `Bearer ${AUTH}`;
+
 function requestHandler(req, res) {
+  // Clients that append only /messages to their base URL share the canonical route and cache.
+  if (req.method === 'POST' && /^\/messages(?:\?|$)/.test(req.url)) req.url = '/v1' + req.url;
   const pathname = req.url.split('?')[0];
   // /health is always open (liveness/systemd probes); everything else needs the token when one is set.
   if (req.method === 'GET' && pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"status":"ok"}'); return; }
-  if (AUTH && req.headers['x-cache-auth'] !== AUTH) { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"type":"unauthorized","message":"missing or invalid x-cache-auth"}}'); return; }
+  if (AUTH && !hasToken(req.headers)) { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"type":"unauthorized","message":"missing or invalid x-cache-auth or API key token"}}'); return; }
   // realtime monitor: hold an SSE stream; broadcast() pushes a line per served call until the client leaves.
   if (req.method === 'GET' && pathname === '/monitor') {
     if (monitors.size >= limits.maxMonitors) { res.writeHead(503); res.end(); return; }
@@ -514,7 +525,11 @@ function requestHandler(req, res) {
   }
   if (req.method === 'GET' && pathname === '/stats') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(statsObj(), null, 2)); return; }
   if (req.method === 'GET' && pathname === '/metrics') { res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' }); res.end(prometheus()); return; }
-  if (req.method !== 'POST' || pathname !== '/v1/messages') { res.writeHead(404); res.end(); return; }
+  if (req.method !== 'POST' || pathname !== '/v1/messages') {
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end('{"type":"error","error":{"type":"not_found_error","message":"llm-cache-proxy serves only POST /v1/messages (Anthropic Messages API)"}}');
+    return;
+  }
   const chunks = [];
   let bytes = 0, oversized = false;
   req.on('error', noop);

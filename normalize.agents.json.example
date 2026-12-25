@@ -1,0 +1,13 @@
+{
+  "text_blocks": true,
+  "system_strip": [
+    "Current date: [^\\n]*",
+    "Today's date: [^\\n]*",
+    "Conversation started: [^\\n]*",
+    "(?<=\\| )session=agent:[^|\\n]*"
+  ],
+  "message_strip": [
+    "^\\[[A-Z][a-z]{2} \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}[^\\]\\n]*\\] "
+  ],
+  "suffix_only": false
+}

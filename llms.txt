@@ -3,6 +3,7 @@
 ## References
 - [README.md](README.md)
 - [USAGE.md](USAGE.md)
+- [docs/AGENT-CLIENTS.md](docs/AGENT-CLIENTS.md)
 - [docs/wiki/README.md](docs/wiki/README.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)

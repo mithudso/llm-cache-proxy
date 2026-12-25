@@ -32,6 +32,11 @@ Setup stores your real key in the ignored `.env`. For an installed npm or Homebr
 package, use `llm-cache-proxy setup` and `llm-cache-proxy on`; its config lives in [src: README.md]
 `~/.llm-cache-a/.env`. See [installation](docs/INSTALLATION.md). [src: README.md]
 
+## Agent clients [src: README.md]
+
+[Copy-paste setup](docs/AGENT-CLIENTS.md) for OpenCode, OpenClaw and Hermes Agent, with [src: README.md]
+an optional preset that replays their requests across days and sessions. [src: README.md]
+
 ## Behavior [src: README.md]
 
 - Byte-exact JSON and SSE replay, including tool-use responses. [src: README.md]
@@ -102,6 +107,8 @@ Shell code and command substitution in `.env` are never executed. [src: USAGE.md
 | GET | `/monitor` | Live SSE events; may contain response snippets | [src: USAGE.md]
 
 When configured, send `x-cache-auth: <token>` to every endpoint except `/health`. [src: USAGE.md]
+The token also works as the client API key (`x-api-key` or `Authorization: Bearer`). [src: USAGE.md]
+`POST /messages` is an alias for `/v1/messages`. [src: USAGE.md]
 `x-cache-bypass: 1` disables caching for a request. `x-cache` identifies `MISS`, [src: USAGE.md]
 `HIT`, `HIT-NORM`, `HIT-SUFFIX`, `HIT-COALESCED`, `MISS-COALESCED` or `ERROR`. [src: USAGE.md]
 A successful liveness probe does not prove an API key works upstream. [src: USAGE.md]
@@ -126,8 +133,9 @@ private response text. Keep exported JSON and inspected bodies private. [src: US
 Copy `normalize.json.example` to `~/.llm-cache-a/normalize.json`, review the patterns, [src: USAGE.md]
 run `./cachectl-a.sh validate`, then restart deliberately. [src: USAGE.md]
 `system_strip` and `message_strip` are arrays of JavaScript regex strings applied [src: USAGE.md]
-to string system/message content. Matches become `<NORM>`. Structured content blocks [src: USAGE.md]
-are preserved. `suffix_only` defaults false; `suffix_turns` defaults to 3 and must [src: USAGE.md]
+to string system/message content. Matches become `<NORM>`. Set `text_blocks: true` to [src: USAGE.md]
+include `text` blocks; other structured blocks are always preserved. [src: USAGE.md]
+`normalize.agents.json.example` is a preset for [agent clients](docs/AGENT-CLIENTS.md). `suffix_only` defaults false; `suffix_turns` defaults to 3 and must [src: USAGE.md]
 be a positive integer. Suffix matching ignores earlier messages and may serve an [src: USAGE.md]
 answer from a different conversation. Patterns can also merge semantically distinct [src: USAGE.md]
 requests. Use only when your workload justifies these equivalences. [src: USAGE.md]
@@ -138,6 +146,140 @@ requests. Use only when your workload justifies these equivalences. [src: USAGE.
 [Architecture](docs/ARCHITECTURE.md) explains storage and key identity. [src: USAGE.md]
 [Installation](docs/INSTALLATION.md) covers services, upgrades and removal. [src: USAGE.md]
 [Runbooks](docs/runbooks/operations.md) cover diagnosis and recovery. [src: USAGE.md]
+
+
+## Source: docs/AGENT-CLIENTS.md [src: docs/AGENT-CLIENTS.md]
+
+# Agent clients [src: docs/AGENT-CLIENTS.md]
+
+Setup for OpenCode, OpenClaw and Hermes Agent. All three speak the Anthropic Messages [src: docs/AGENT-CLIENTS.md]
+API, so each needs only a base URL. Start the proxy first; see [installation](INSTALLATION.md). [src: docs/AGENT-CLIENTS.md]
+Merge these blocks into your existing config rather than replacing the file. [src: docs/AGENT-CLIENTS.md]
+
+The proxy replaces the client's API key with its own. `unused` below is a placeholder. [src: docs/AGENT-CLIENTS.md]
+If you set `CACHE_AUTH_TOKEN`, use that token as the client API key instead. [src: docs/AGENT-CLIENTS.md]
+Only Claude models work through this proxy; other providers keep their own settings. [src: docs/AGENT-CLIENTS.md]
+
+## OpenCode [src: docs/AGENT-CLIENTS.md]
+
+File: `~/.config/opencode/opencode.json`. The base URL ends in `/v1`. [src: docs/AGENT-CLIENTS.md]
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "anthropic": {
+      "options": { "baseURL": "http://127.0.0.1:4000/v1", "apiKey": "unused" }
+    }
+  },
+  "model": "anthropic/claude-sonnet-5-6",
+  "small_model": "anthropic/claude-haiku-5-5"
+}
+```
+
+Set `small_model`. Without it, OpenCode picks the title model from a catalog that can [src: docs/AGENT-CLIENTS.md]
+change between runs, and a different model is a different cache entry. [src: docs/AGENT-CLIENTS.md]
+
+## OpenClaw [src: docs/AGENT-CLIENTS.md]
+
+File: `~/.openclaw/openclaw.json`. The base URL has no `/v1`; OpenClaw adds it. [src: docs/AGENT-CLIENTS.md]
+
+```json
+{
+  "models": {
+    "mode": "merge",
+    "providers": {
+      "llm-cache": {
+        "baseUrl": "http://127.0.0.1:4000",
+        "apiKey": "unused",
+        "api": "anthropic-messages",
+        "models": [
+          {
+            "id": "claude-sonnet-5-6",
+            "name": "Claude Sonnet 5.6 (cached)",
+            "reasoning": true,
+            "input": ["text", "image"],
+            "contextWindow": 200000,
+            "maxTokens": 64000
+          }
+        ]
+      }
+    }
+  },
+  "agents": { "defaults": { "model": { "primary": "llm-cache/claude-sonnet-5-6" } } }
+}
+```
+
+`contextWindow` and `maxTokens` are client-side limits; adjust them for your model. [src: docs/AGENT-CLIENTS.md]
+
+## Hermes Agent [src: docs/AGENT-CLIENTS.md]
+
+File: `~/.hermes/config.yaml`. The base URL has no `/v1`. [src: docs/AGENT-CLIENTS.md]
+
+```yaml
+model:
+  provider: llm-cache
+  default: claude-sonnet-5-6
+providers:
+  llm-cache:
+    api: http://127.0.0.1:4000
+    api_key: unused
+    transport: anthropic_messages
+```
+
+Keep `transport`; Hermes otherwise assumes an OpenAI-style endpoint. At startup it [src: docs/AGENT-CLIENTS.md]
+probes model-list routes. The proxy answers 404 and Hermes continues. [src: docs/AGENT-CLIENTS.md]
+Hermes ignores API keys shorter than four characters, so use a longer proxy token. [src: docs/AGENT-CLIENTS.md]
+
+## Which requests repeat [src: docs/AGENT-CLIENTS.md]
+
+| Client | Same prompt, new session, same day | What changes the request | [src: docs/AGENT-CLIENTS.md]
+|---|---|---| [src: docs/AGENT-CLIENTS.md]
+| OpenCode | HIT | Date in the system prompt | [src: docs/AGENT-CLIENTS.md]
+| Hermes | HIT | Date in the system prompt | [src: docs/AGENT-CLIENTS.md]
+| OpenClaw | MISS | Session name in the system prompt, date, and a minute timestamp on the message | [src: docs/AGENT-CLIENTS.md]
+
+The working directory, client version, tools, skills and memory files are also part [src: docs/AGENT-CLIENTS.md]
+of the request. Changing any of them is correctly a MISS. [src: docs/AGENT-CLIENTS.md]
+
+## Replay across days and sessions [src: docs/AGENT-CLIENTS.md]
+
+The optional agent preset ignores only the dates, session name and timestamp above: [src: docs/AGENT-CLIENTS.md]
+
+```bash
+cp -n normalize.agents.json.example ~/.llm-cache-a/normalize.json
+./cachectl-a.sh validate
+./cachectl-a.sh on       # restarts the proxy with the preset
+```
+
+`cp -n` keeps an existing `normalize.json`; merge the patterns by hand in that case. [src: docs/AGENT-CLIENTS.md]
+Installed packages ship the preset in the package directory. A replay through the [src: docs/AGENT-CLIENTS.md]
+preset reports `x-cache: HIT-NORM`. [src: docs/AGENT-CLIENTS.md]
+
+The preset weakens cache identity on purpose: [src: docs/AGENT-CLIENTS.md]
+
+- An answer that depends on today's date can be up to `CACHE_TTL_SEC` old. [src: docs/AGENT-CLIENTS.md]
+- A replayed OpenClaw tool call can name the session that first produced it. [src: docs/AGENT-CLIENTS.md]
+- Never enable `suffix_only` for agents. It ignores earlier turns, so it can replay a [src: docs/AGENT-CLIENTS.md]
+  tool call from a different task. [src: docs/AGENT-CLIENTS.md]
+
+A replay repeats the model's tool calls, and the client runs them again. This suits [src: docs/AGENT-CLIENTS.md]
+evaluations and scripted reruns in a reset workspace. For work that needs a fresh answer, use [src: docs/AGENT-CLIENTS.md]
+`./cachectl-a.sh off` or send `x-cache-bypass: 1`. [src: docs/AGENT-CLIENTS.md]
+
+## Troubleshooting [src: docs/AGENT-CLIENTS.md]
+
+| Symptom | Cause | [src: docs/AGENT-CLIENTS.md]
+|---|---| [src: docs/AGENT-CLIENTS.md]
+| 404 `serves only POST /v1/messages` | The client uses an OpenAI-style transport, or `/v1` appears twice in the URL | [src: docs/AGENT-CLIENTS.md]
+| 401 `unauthorized` | `CACHE_AUTH_TOKEN` is set; use it as the client API key | [src: docs/AGENT-CLIENTS.md]
+| Always MISS | Compare the "Which requests repeat" table; check `./cachectl-a.sh monitor` | [src: docs/AGENT-CLIENTS.md]
+| 504 or a cut stream | The upstream sent nothing for `CACHE_UPSTREAM_TIMEOUT_MS` | [src: docs/AGENT-CLIENTS.md]
+
+Checked on 2026-12-25 with OpenCode 1.18.34, OpenClaw 2026.12.21 and Hermes Agent [src: docs/AGENT-CLIENTS.md]
+0.19.0 on macOS, single-turn runs against a local mock upstream. Multi-turn tool use [src: docs/AGENT-CLIENTS.md]
+and the live API were not part of that check. Client prompts change between releases; [src: docs/AGENT-CLIENTS.md]
+if the preset stops matching, update its patterns. [src: docs/AGENT-CLIENTS.md]
 
 
 ## Source: docs/ARCHITECTURE.md [src: docs/ARCHITECTURE.md]
@@ -175,13 +317,13 @@ reads the same store. The benchmark uses Python's standard library. [src: docs/A
 4. Try exact disk hit, then opt-in normalized/suffix aliases. Check TTL and any [src: docs/ARCHITECTURE.md]
    stored body digest before replaying bytes. [src: docs/ARCHITECTURE.md]
 5. Join an identical in-flight operation or forward one upstream request. [src: docs/ARCHITECTURE.md]
-6. Stream with backpressure, enforce a deadline, and settle aborted operations. [src: docs/ARCHITECTURE.md]
+6. Stream with backpressure, enforce an idle timeout, and settle aborted operations. [src: docs/ARCHITECTURE.md]
 7. Publish a complete bounded 200 response, record actual persistence and outcome. [src: docs/ARCHITECTURE.md]
 
 The legacy default key is `sha256(model + "\\n" + raw body)` when the default path [src: docs/ARCHITECTURE.md]
 has no additional API context. Header/query context produces a separate namespace. [src: docs/ARCHITECTURE.md]
 `node proxy-a.mjs key <model> <body>` computes the legacy default key only. [src: docs/ARCHITECTURE.md]
-Normalization substitutes selected string fields. Suffix mode also drops earlier [src: docs/ARCHITECTURE.md]
+Normalization substitutes selected string fields, plus text blocks with `text_blocks`. Suffix mode also drops earlier [src: docs/ARCHITECTURE.md]
 messages; both deliberately weaken semantic identity and remain opt-in. [src: docs/ARCHITECTURE.md]
 
 A stream requires a terminal SSE event frame rather than a substring in response [src: docs/ARCHITECTURE.md]
@@ -261,7 +403,7 @@ Values in `.env.example` are placeholders; do not copy a real key into documenta
 | ANTHROPIC_API_KEY_REAL | required for server | Real upstream credential | [src: docs/DEVELOPMENT.md]
 | CACHE_PORT | 4000 | Listen port; tests may inject ephemeral port through start(0) | [src: docs/DEVELOPMENT.md]
 | CACHE_HOST | 127.0.0.1 | Bind host; non-loopback requires token | [src: docs/DEVELOPMENT.md]
-| CACHE_AUTH_TOKEN | unset | Proxy authentication header value | [src: docs/DEVELOPMENT.md]
+| CACHE_AUTH_TOKEN | unset | Token for x-cache-auth or the client API key | [src: docs/DEVELOPMENT.md]
 | CACHE_OFF | unset | 1 bypasses caching | [src: docs/DEVELOPMENT.md]
 | CACHE_TTL_SEC | 604800 | Entry lifetime in seconds | [src: docs/DEVELOPMENT.md]
 | CACHE_MAX_ENTRIES | 5000 | Maximum cache entries, including aliases | [src: docs/DEVELOPMENT.md]
@@ -273,7 +415,7 @@ Values in `.env.example` are placeholders; do not copy a real key into documenta
 | CACHE_UPSTREAM_PROTO | https | http only for trusted local mocks | [src: docs/DEVELOPMENT.md]
 | CACHE_MAX_REQUEST_BYTES | 33554432 | Maximum buffered request body | [src: docs/DEVELOPMENT.md]
 | CACHE_MAX_RESPONSE_BYTES | 33554432 | Maximum retained response for cache/coalescing | [src: docs/DEVELOPMENT.md]
-| CACHE_UPSTREAM_TIMEOUT_MS | 120000 | Upstream total request deadline | [src: docs/DEVELOPMENT.md]
+| CACHE_UPSTREAM_TIMEOUT_MS | 120000 | Longest wait without upstream data; active streams may run longer | [src: docs/DEVELOPMENT.md]
 | CACHE_MAX_MONITORS | 100 | Concurrent monitor connections | [src: docs/DEVELOPMENT.md]
 | CACHE_REQUEST_TIMEOUT_MS | 2000 | Controller HTTP probe deadline | [src: docs/DEVELOPMENT.md]
 
@@ -352,7 +494,7 @@ tool, not a tenant-isolated gateway. It does not provide TLS on its listening so
 
 | Threat | Mitigation / limit | [src: docs/SECURITY.md]
 |---|---| [src: docs/SECURITY.md]
-| Spoofing | Shared x-cache-auth on all routes except exact /health; loopback default | [src: docs/SECURITY.md]
+| Spoofing | Shared token (x-cache-auth, x-api-key or Bearer) on all routes except exact /health; loopback default | [src: docs/SECURITY.md]
 | Tampering | API-context cache identity, complete-stream checks, validated config and coherent cache reads | [src: docs/SECURITY.md]
 | Repudiation | Request outcomes and metrics ledger; no tamper-proof audit trail | [src: docs/SECURITY.md]
 | Information disclosure | New cache files private; real key replaces client auth; local control headers stripped | [src: docs/SECURITY.md]
@@ -384,7 +526,10 @@ response snippets into public issues. See [reporting](../.github/SECURITY.md). [
 - Entry count includes normalized/suffix aliases; this is not a byte quota. Expired [src: docs/known-issues.md]
   files remain until eviction or explicit invalidation. [src: docs/known-issues.md]
 - Normalization and suffix matching can serve a semantically inappropriate response; [src: docs/known-issues.md]
-  they remain opt-in. Structured system/content blocks are not regex-normalized. [src: docs/known-issues.md]
+  they remain opt-in. Text blocks are normalized only with [src: docs/known-issues.md]
+  `text_blocks: true`; tool, thinking and media blocks never are. [src: docs/known-issues.md]
+- The upstream timeout measures silence, not total duration. A stream that keeps sending [src: docs/known-issues.md]
+  stays open until it ends or the client disconnects. [src: docs/known-issues.md]
 - Oversized upstream responses stream to the primary client without retained replay; [src: docs/known-issues.md]
   coalesced waiters may need independent upstream requests. [src: docs/known-issues.md]
 - Existing legacy cache files may retain permissive permissions. New files are private. [src: docs/known-issues.md]

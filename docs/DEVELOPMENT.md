@@ -37,7 +37,7 @@ Values in `.env.example` are placeholders; do not copy a real key into documenta
 | ANTHROPIC_API_KEY_REAL | required for server | Real upstream credential |
 | CACHE_PORT | 4000 | Listen port; tests may inject ephemeral port through start(0) |
 | CACHE_HOST | 127.0.0.1 | Bind host; non-loopback requires token |
-| CACHE_AUTH_TOKEN | unset | Proxy authentication header value |
+| CACHE_AUTH_TOKEN | unset | Token for x-cache-auth or the client API key |
 | CACHE_OFF | unset | 1 bypasses caching |
 | CACHE_TTL_SEC | 604800 | Entry lifetime in seconds |
 | CACHE_MAX_ENTRIES | 5000 | Maximum cache entries, including aliases |
@@ -49,7 +49,7 @@ Values in `.env.example` are placeholders; do not copy a real key into documenta
 | CACHE_UPSTREAM_PROTO | https | http only for trusted local mocks |
 | CACHE_MAX_REQUEST_BYTES | 33554432 | Maximum buffered request body |
 | CACHE_MAX_RESPONSE_BYTES | 33554432 | Maximum retained response for cache/coalescing |
-| CACHE_UPSTREAM_TIMEOUT_MS | 120000 | Upstream total request deadline |
+| CACHE_UPSTREAM_TIMEOUT_MS | 120000 | Longest wait without upstream data; active streams may run longer |
 | CACHE_MAX_MONITORS | 100 | Concurrent monitor connections |
 | CACHE_REQUEST_TIMEOUT_MS | 2000 | Controller HTTP probe deadline |
 

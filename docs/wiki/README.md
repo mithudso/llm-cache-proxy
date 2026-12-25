@@ -7,6 +7,7 @@ maintained references instead of duplicating commands in a separate wiki reposit
 |---|---|
 | Start or install | [Installation](../INSTALLATION.md) |
 | Commands and endpoints | [Usage](../../USAGE.md) |
+| Connect OpenCode, OpenClaw or Hermes | [Agent clients](../AGENT-CLIENTS.md) |
 | Develop and validate | [Development](../DEVELOPMENT.md), [testing](../TESTING.md) |
 | Modules and helper APIs | [Components](../COMPONENTS.md), [file map](../codebase-overview.md) |
 | Cache identity and performance | [Architecture](../ARCHITECTURE.md), [caching](../caching-and-optimization.md) |

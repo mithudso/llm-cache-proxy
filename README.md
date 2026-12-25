@@ -22,6 +22,11 @@ Setup stores your real key in the ignored `.env`. For an installed npm or Homebr
 package, use `llm-cache-proxy setup` and `llm-cache-proxy on`; its config lives in
 `~/.llm-cache-a/.env`. See [installation](docs/INSTALLATION.md).
 
+## Agent clients
+
+[Copy-paste setup](docs/AGENT-CLIENTS.md) for OpenCode, OpenClaw and Hermes Agent, with
+an optional preset that replays their requests across days and sessions.
+
 ## Behavior
 
 - Byte-exact JSON and SSE replay, including tool-use responses.

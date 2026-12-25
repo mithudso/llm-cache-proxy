@@ -35,6 +35,7 @@ workflow documents and historical machine notes are excluded at every depth.
 | [cli.mjs](../cli.mjs) | runtime | Installed local controller and setup wizard. |
 | [cli.test.mjs](../cli.test.mjs) | test | Behavior regression fixture and assertions. |
 | [doc-tools.test.mjs](../doc-tools.test.mjs) | test | Behavior regression fixture and assertions. |
+| [docs/AGENT-CLIENTS.md](AGENT-CLIENTS.md) | docs | Maintained project reference. |
 | [docs/ARCHITECTURE.md](ARCHITECTURE.md) | docs | Maintained project reference. |
 | [docs/COMPONENTS.md](COMPONENTS.md) | docs | Maintained project reference. |
 | [docs/DEVELOPMENT.md](DEVELOPMENT.md) | docs | Maintained project reference. |
@@ -59,10 +60,12 @@ workflow documents and historical machine notes are excluded at every depth.
 | [lib/operations-registry.mjs](../lib/operations-registry.mjs) | shared | Declarative external-call inventory. |
 | [lib/proxy-config.mjs](../lib/proxy-config.mjs) | shared | Validated startup limits. |
 | [lib/proxy-validation.mjs](../lib/proxy-validation.mjs) | shared | Pure limits, pricing and normalization validators. |
+| [normalize.agents.json.example](../normalize.agents.json.example) | config | Project configuration or reference asset. |
 | [normalize.json.example](../normalize.json.example) | config | Project configuration or reference asset. |
 | [package.json](../package.json) | config | Project configuration or reference asset. |
 | [package.test.mjs](../package.test.mjs) | test | Behavior regression fixture and assertions. |
 | [proxy-a.mjs](../proxy-a.mjs) | runtime | Messages reverse proxy, byte replay, cache, statistics and monitoring. |
+| [proxy-agents.test.mjs](../proxy-agents.test.mjs) | test | Behavior regression fixture and assertions. |
 | [proxy-auth.test.mjs](../proxy-auth.test.mjs) | test | Behavior regression fixture and assertions. |
 | [proxy-bind.test.mjs](../proxy-bind.test.mjs) | test | Behavior regression fixture and assertions. |
 | [proxy-cacheoff.test.mjs](../proxy-cacheoff.test.mjs) | test | Behavior regression fixture and assertions. |
