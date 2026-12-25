@@ -1,5 +1,10 @@
 # llm-cache-proxy maintenance log
 
+## v2.0.9 - 2026-12-25 (docs only, unreleased)
+
+- Completed: v2.0.8 GitHub release and Homebrew formula; growing docs wiki with two pages.
+- Blocked: npm publish of 2.0.8 needs a new `NPM_TOKEN`; then rerun the failed tag job.
+
 ## v2.0.8 - 2026-12-25
 
 - User request: Optimize this repo for use with OpenClaw, Hermes and OpenCode.

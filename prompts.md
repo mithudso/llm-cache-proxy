@@ -7,3 +7,7 @@
 ## Prompt v2 - 2026-12-25
 
 - User request: Optimize this repo for use with OpenClaw, Hermes and OpenCode.
+
+## Prompt v3 - 2026-12-25
+
+- User request: Publish 2.0.8 to npm and Homebrew, and start a docs wiki that grows.

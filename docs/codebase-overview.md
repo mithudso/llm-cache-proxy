@@ -46,13 +46,18 @@ workflow documents and historical machine notes are excluded at every depth.
 | [docs/TESTING.md](TESTING.md) | docs | Maintained project reference. |
 | [docs/caching-and-optimization.md](caching-and-optimization.md) | docs | Maintained project reference. |
 | [docs/external-calls.md](external-calls.md) | docs | Maintained project reference. |
+| [docs/index.md](index.md) | docs | Maintained project reference. |
 | [docs/integrations-and-assumptions.md](integrations-and-assumptions.md) | docs | Maintained project reference. |
 | [docs/known-issues.md](known-issues.md) | docs | Maintained project reference. |
+| [docs/log.md](log.md) | docs | Maintained project reference. |
 | [docs/logging.md](logging.md) | docs | Maintained project reference. |
 | [docs/onboarding.md](onboarding.md) | docs | Maintained project reference. |
 | [docs/operations-registry.json](operations-registry.json) | config | Project configuration or reference asset. |
+| [docs/operations/releasing.md](operations/releasing.md) | docs | Maintained project reference. |
+| [docs/raw/README.md](raw/README.md) | docs | Maintained project reference. |
 | [docs/requirements.md](requirements.md) | docs | Maintained project reference. |
 | [docs/runbooks/operations.md](runbooks/operations.md) | docs | Maintained project reference. |
+| [docs/subsystems/agent-client-support.md](subsystems/agent-client-support.md) | docs | Maintained project reference. |
 | [docs/tool-inventory.json](tool-inventory.json) | config | Project configuration or reference asset. |
 | [docs/wiki/README.md](wiki/README.md) | docs | Maintained project reference. |
 | [fidelity-local.test.mjs](../fidelity-local.test.mjs) | test | Behavior regression fixture and assertions. |

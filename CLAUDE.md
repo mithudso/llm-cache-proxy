@@ -31,6 +31,11 @@ temporary homes and local mock upstreams. Preserve byte fidelity and API-context
 isolation. Never retry paid calls automatically. Do not restart installed services,
 activate embeddings or delete other worktrees as part of maintenance.
 
+## Docs wiki
+
+`docs/` is a wiki that grows as you work. Page format and update rules live in
+[docs/CLAUDE.md](docs/CLAUDE.md). Start at [docs/index.md](docs/index.md).
+
 ## MCP servers
 
 No project MCP servers. See [MCP scope](docs/MCP.md). Machine-level historical
