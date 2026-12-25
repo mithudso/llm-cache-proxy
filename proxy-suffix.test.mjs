@@ -2,7 +2,7 @@
 // Covers: sufKey computed, sk===nk dedup, HIT-SUFFIX, suffix miss, byte-exact replay.
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { boot, post, sleep, jsonResponder } from './test-helpers.mjs';
+import { boot, post, jsonResponder } from './test-helpers.mjs';
 
 const NORM = {
   system_strip:  [],
@@ -35,7 +35,7 @@ test('HIT-SUFFIX: same last 2 messages, different conversation prefix', async ()
   const a = await post(P.port, body1);
   assert.equal(a.xcache, 'MISS');
   assert.equal(P.state.count, 1);
-  await sleep(60);
+  await P.settled();
 
   // exact key differs (different prefix), normKey null (nk===key, no patterns),
   // suffix key matches last 2 messages → HIT-SUFFIX
@@ -55,7 +55,7 @@ test('sk === nk (messages.length <= suffix_turns): suffix alias not written, sec
   const r = await post(P.port, body);
   assert.equal(r.xcache, 'MISS');
   assert.equal(P.state.count, 1);
-  await sleep(60);
+  await P.settled();
   const r2 = await post(P.port, body);
   assert.equal(r2.xcache, 'HIT');        // plain HIT, not HIT-SUFFIX (sufKey null → no alias)
   assert.equal(P.state.count, 1);
@@ -94,7 +94,7 @@ test('suffix hit produces byte-identical replay', async () => {
   const body2 = { model: 'claude-haiku-test', max_tokens: 8, messages: [{ role: 'user', content: 'ctx-Y' }, ...shared] };
   const a = await post(P.port, body1);
   assert.equal(a.xcache, 'MISS');
-  await sleep(60);
+  await P.settled();
   const b = await post(P.port, body2);
   assert.equal(b.xcache, 'HIT-SUFFIX');
   assert.ok(a.buf.equals(b.buf));

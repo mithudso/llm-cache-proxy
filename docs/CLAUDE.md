@@ -92,6 +92,10 @@ Rules:
 - **One fact lives on one page.** Link from anywhere else that needs it.
   In particular, a lookup page and an exploratory page must not each carry the same table
 
+> ⚠️ This repository squash-merges, so branch commits disappear. Set `verified_at` to a commit
+> on `main`, never to one on the task branch. Leave `package.json` out of `sources`; its version
+> changes in every PR and would mark the page stale each time.
+
 ## What counts as code
 
 This is how `/docs-sync` and `/docs-status` decide "did the code change".

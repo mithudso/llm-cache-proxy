@@ -68,6 +68,7 @@ test('an active stream may outlast the upstream timeout; a stalled one may not',
   assert.match(active.buf.toString(), /message_stop/);
   P.setResponder((req, res, body, state) => { state.count++; res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write('event: ping\ndata: {}\n\n'); });
   await assert.rejects(post(P.port, { ...agentBody('x', [text('stall')]), stream: true }));
+  await P.settled();
   assert.match(fs.readFileSync(path.join(P.dir, 'metrics.jsonl'), 'utf8'), /UPSTREAM_TIMEOUT/);
 });
 

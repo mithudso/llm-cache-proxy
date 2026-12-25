@@ -1,9 +1,15 @@
 # llm-cache-proxy maintenance log
 
+## v2.0.10 - 2026-12-25 (tests and tooling only, unreleased)
+
+- Tests: fixed sleeps replaced with `P.settled()` polling; the mock binds 127.0.0.1.
+- Next steps: a few short-timer tests can still fail on a heavily overloaded machine.
+- Docs wiki linter and `/docs-*` commands are now versioned.
+
 ## v2.0.9 - 2026-12-25 (docs only, unreleased)
 
 - Completed: v2.0.8 GitHub release and Homebrew formula; growing docs wiki with two pages.
-- Blocked: npm publish of 2.0.8 needs a new `NPM_TOKEN`; then rerun the failed tag job.
+- npm: the publish job succeeded after `NPM_TOKEN` was replaced; confirm the install works.
 
 ## v2.0.8 - 2026-12-25
 

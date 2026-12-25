@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { boot, post, uniq, sleep } from './test-helpers.mjs';
+import { boot, post, uniq, sleep, waitFor } from './test-helpers.mjs';
 
 let P;
 before(async () => { P = await boot(); });
@@ -30,11 +30,11 @@ function openMonitor(port) {
 
 test('/monitor streams a connected frame then a live MISS event', async () => {
   const mon = await openMonitor(P.port);
-  await sleep(30);
+  await waitFor(() => mon.events.length > 0);
   assert.equal(mon.events[0]?.type, 'connected');
 
   await post(P.port, uniq());            // one live MISS
-  await sleep(80);                        // let the broadcast arrive
+  await waitFor(() => mon.events.some((e) => e.type === 'MISS'));   // broadcast follows the store
   const miss = mon.events.find((e) => e.type === 'MISS');
   assert.ok(miss, 'monitor received a MISS event');
   assert.equal(miss.from_cache, false);
