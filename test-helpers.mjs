@@ -31,13 +31,15 @@ export function jsonResponder(req, res, body, state) {
 
 function mockUpstream(state) {
   return http.createServer((req, res) => {
+    state.total++;
     const parts = [];
     req.on('data', (c) => parts.push(c));
     req.on('end', () => state.responder(req, res, Buffer.concat(parts), state));
   });
 }
+// Bind the address the proxy dials: on "::" another app's 127.0.0.1 listener can shadow the port.
 const listen = (srv, port = 0) =>
-  new Promise((resolve) => srv.listen(port, () => resolve(srv.address().port)));
+  new Promise((resolve) => srv.listen(port, '127.0.0.1', () => resolve(srv.address().port)));
 
 // Boot one isolated proxy + mock upstream. Call once per test file; swap the
 // mock's behavior between tests with setResponder(). env/seed* must be applied
@@ -50,7 +52,7 @@ export async function boot({ responder = jsonResponder, env = {}, quiet = true, 
   if (seedPrices   !== undefined) fs.writeFileSync(path.join(dir, 'prices.json'),    JSON.stringify(seedPrices));
   if (seedNormalize !== undefined) fs.writeFileSync(path.join(dir, 'normalize.json'), JSON.stringify(seedNormalize));
 
-  const state = { count: 0, responder };
+  const state = { count: 0, total: 0, responder };   // total: every upstream call, never reset
   const mock = mockUpstream(state);
   const upPort = await listen(mock);
 
@@ -69,9 +71,17 @@ export async function boot({ responder = jsonResponder, env = {}, quiet = true, 
   const server = mod.start(0);
   if (!server.listening) await new Promise((r) => server.once('listening', r));
   const port = server.address().port;
+  const metricRows = () => { try { return fs.readFileSync(path.join(dir, 'metrics.jsonl'), 'utf8').split('\n').length - 1; } catch { return 0; } };
+  const seededRows = metricRows();
+  // The client response ends before the proxy stores the entry and its aliases, then counts
+  // the call, then appends its metrics row. Wait for all of it instead of sleeping.
+  const settled = () => waitFor(() => {
+    const { calls, misses, errors } = mod.statsObj().session;
+    return misses + errors >= state.total && metricRows() - seededRows >= calls;
+  });
 
   return {
-    port, home, dir, state, mod, server, mock,
+    port, home, dir, state, mod, server, mock, settled,
     setResponder(fn) { state.responder = fn; },
     resetCount() { state.count = 0; },
     entries() { return fs.readdirSync(path.join(dir, 'entries')); },
@@ -80,8 +90,10 @@ export async function boot({ responder = jsonResponder, env = {}, quiet = true, 
       let parsed = {}; try { parsed = JSON.parse(raw.toString()); } catch {}
       const key = crypto.createHash('sha256').update((parsed.model || '') + '\n').update(raw).digest('hex');
       await waitFor(() => fs.existsSync(path.join(dir, 'entries', key + '.json')));
+      await settled();                  // until then a repeat can still join the in-flight call
     },
     async close() {
+      await settled();                  // a late store or metrics append would race the rmSync below
       server.closeAllConnections?.();   // drop any lingering keep-alive/SSE (e.g. /monitor) sockets
       mock.closeAllConnections?.();
       await new Promise((r) => server.close(r));

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boot, post, sleep, jsonResponder } from './test-helpers.mjs';
+import { boot, post, jsonResponder } from './test-helpers.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const EXAMPLE = JSON.parse(fs.readFileSync(path.join(DIR, 'normalize.json.example'), 'utf8'));
@@ -30,7 +30,7 @@ const mkBody = (system, msgContent) => ({
 const miss_then_norm = async (name, body1, body2) => {
   P.resetCount();
   const r1 = await post(P.port, body1);
-  await sleep(80);
+  await P.settled();
   const r2 = await post(P.port, body2);
   if (r1.xcache === 'MISS' && r2.xcache === 'HIT-NORM' && P.state.count === 1)
     ok(name);
@@ -99,7 +99,7 @@ await miss_then_norm(
     messages: [{ role: 'user', content: `Context: <tool_result>{"mtime":"2026-06-24","size":200}</tool_result>\n${q}` }],
   };
   const r1 = await post(P.port, body1);
-  await sleep(80);
+  await P.settled();
   const r2 = await post(P.port, body2);
   if (r1.xcache === 'MISS' && r2.xcache === 'HIT-NORM' && P.state.count === 1)
     ok('message_strip <tool_result> — HIT-NORM when tool result content differs');
@@ -112,7 +112,7 @@ await miss_then_norm(
   P.resetCount();
   const body = { model: 'claude-haiku-test', max_tokens: 8, messages: [{ role: 'user', content: uniq('no patterns here') }] };
   const r1 = await post(P.port, body);
-  await sleep(80);
+  await P.settled();
   const r2 = await post(P.port, body);
   if (r1.xcache === 'MISS' && r2.xcache === 'HIT' && P.state.count === 1)
     ok('no matching patterns — exact MISS+HIT preserved (normalization is a no-op)');
@@ -126,7 +126,7 @@ await miss_then_norm(
   const body1 = { model: 'claude-haiku-test', max_tokens: 8, system: 'Static system A.', messages: [{ role: 'user', content: uniq('question A') }] };
   const body2 = { model: 'claude-haiku-test', max_tokens: 8, system: 'Static system B.', messages: [{ role: 'user', content: uniq('question B') }] };
   const r1 = await post(P.port, body1);
-  await sleep(80);
+  await P.settled();
   const r2 = await post(P.port, body2);
   if (r1.xcache === 'MISS' && r2.xcache === 'MISS' && P.state.count === 2)
     ok('different logical content → MISS (no false HIT-NORM)');
@@ -161,7 +161,7 @@ await miss_then_norm(
     messages: [{ role: 'user', content: [{ type: 'text', text: q }] }],
   };
   const r1 = await post(P.port, body1);
-  await sleep(80);
+  await P.settled();
   const r2 = await post(P.port, body2);
   if (r1.xcache === 'MISS' && r2.xcache === 'HIT-NORM' && P.state.count === 1)
     ok('array block message content — system_strip still applies → HIT-NORM');
@@ -176,7 +176,7 @@ await miss_then_norm(
   const body1 = mkBody(`Current date: 2026-01-01\nBe brief.`, q);
   const body2 = mkBody(`Current date: 2026-06-24\nBe brief.`, q);
   const r1 = await post(P.port, body1);
-  await sleep(80);
+  await P.settled();
   const r2 = await post(P.port, body2);
   if (r2.xcache === 'HIT-NORM' && r1.buf.equals(r2.buf))
     ok('HIT-NORM replay is byte-identical to original MISS response');

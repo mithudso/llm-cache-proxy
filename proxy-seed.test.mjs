@@ -1,7 +1,7 @@
 // Counters seed from metrics.jsonl on boot (hit/miss/error/skip branches).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { boot, get, post, uniq, sleep } from './test-helpers.mjs';
+import { boot, get, post, uniq } from './test-helpers.mjs';
 
 const seedMetrics = [
   '{"event":"hit","model":"claude-haiku","in":1000000,"out":500000}',
@@ -35,7 +35,7 @@ test('seed() replays prior metrics into the counters', async () => {
 
 test('session stats count only this process; all-time includes the seeded history', async () => {
   await post(P.port, uniq());       // one live MISS through the proxy
-  await sleep(60);                   // let the post-response accounting settle
+  await P.settled();                 // let the post-response accounting settle
   const s = JSON.parse((await get(P.port, '/stats')).buf.toString());
   // all-time = seeded (5 calls: 2 hit / 2 miss / 1 error) + this live miss
   assert.equal(s.calls, 6);

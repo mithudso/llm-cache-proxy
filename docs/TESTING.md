@@ -30,7 +30,8 @@ behavior tests, although their coverage is not part of that numeric gate.
 Node 22+ supplies the coverage flags. CI checks Node 22 and 24; runtime remains Node
 18-compatible. A separate legacy-runtime smoke run exercises the suite without
 coverage flags. Concurrency between files is safe because each uses temporary homes
-and ephemeral ports. Disk-HIT assertions poll for metadata publication. Short observation windows remain
+and ephemeral ports. Disk-HIT assertions poll with
+`P.settled()` or `P.waitForEntry()`. Short observation windows remain
 for negative asynchronous assertions; avoid longer arbitrary sleeps in new tests.
 
 ## Paid/manual tests

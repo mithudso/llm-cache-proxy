@@ -2,7 +2,7 @@
 // normalize.json present + suffix_only:false → tier-2 key; suffix_only:true tested in proxy-suffix.test.mjs.
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { boot, post, get, uniq, sleep, jsonResponder } from './test-helpers.mjs';
+import { boot, post, get, uniq, jsonResponder } from './test-helpers.mjs';
 
 const NORM = {
   system_strip:  ['Current date: [^\\n]*', 'Session-ID: [a-f0-9-]+'],
@@ -26,7 +26,7 @@ test('HIT-NORM: same logical request, different dynamic system field', async () 
   assert.equal(a.xcache, 'MISS');
   assert.equal(P.state.count, 1);
 
-  await sleep(60);
+  await P.settled();
 
   // Second request: different timestamp → different exact key, same normalized key → HIT-NORM
   const b = await post(P.port, body2);
@@ -42,7 +42,7 @@ test('normKey === key: patterns do not match this body → exact miss, normal HI
   const r = await post(P.port, body);
   assert.equal(r.xcache, 'MISS');
   assert.equal(P.state.count, 1);
-  await sleep(60);
+  await P.settled();
   const r2 = await post(P.port, body);
   assert.equal(r2.xcache, 'HIT');        // plain HIT, not HIT-NORM
   assert.equal(P.state.count, 1);
@@ -67,7 +67,7 @@ test('message_strip: HIT-NORM when tool_result content differs between calls', a
   const a = await post(P.port, body1);
   assert.equal(a.xcache, 'MISS');
   assert.equal(P.state.count, 1);
-  await sleep(60);
+  await P.settled();
   const b = await post(P.port, body2);
   assert.equal(b.xcache, 'HIT-NORM');
   assert.equal(P.state.count, 1);
@@ -84,7 +84,7 @@ test('message content unchanged after strip: original msg returned (c === msg.co
   };
   const body2 = { ...body1, system: 'Current date: 2026-06-24\nStatic.' };
   await post(P.port, body1);
-  await sleep(60);
+  await P.settled();
   const b = await post(P.port, body2);
   assert.equal(b.xcache, 'HIT-NORM');
   assert.equal(P.state.count, 1);
@@ -100,7 +100,7 @@ test('non-string message content: returned unchanged (array content blocks)', as
   const body2 = { ...body1, system: 'Current date: 2026-06-24\nAssist.' };
   const a = await post(P.port, body1);
   assert.equal(a.xcache, 'MISS');
-  await sleep(60);
+  await P.settled();
   const b = await post(P.port, body2);
   assert.equal(b.xcache, 'HIT-NORM');
   assert.equal(P.state.count, 1);
@@ -114,7 +114,7 @@ test('messages field absent: Array.isArray(messages) false branch → system str
   const body2 = { model: 'claude-haiku-test', max_tokens: 8, system: 'Current date: 2026-06-24\nNo msgs.' };
   const a = await post(P.port, body1);
   assert.equal(a.xcache, 'MISS');
-  await sleep(60);
+  await P.settled();
   const b = await post(P.port, body2);
   assert.equal(b.xcache, 'HIT-NORM');
   assert.equal(P.state.count, 1);
@@ -125,7 +125,7 @@ test('HIT-NORM increments hits in /stats', async () => {
   const body2 = { ...body1, system: 'Current date: 2026-01-01\nX.' };
   const s0 = JSON.parse((await get(P.port, '/stats')).buf.toString());
   await post(P.port, body1);
-  await sleep(60);
+  await P.settled();
   await post(P.port, body2);
   const s1 = JSON.parse((await get(P.port, '/stats')).buf.toString());
   assert.ok(s1.hits > s0.hits);

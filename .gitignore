@@ -13,7 +13,14 @@ __pycache__/
 # the disk cache lives in ~/.llm-cache and ~/.llm-cache-a (outside repo)
 
 # Local Claude Code state (machine-specific settings/agents/worktrees)
-.claude/
+.claude/*
+# Shared docs wiki tooling is versioned; everything else under .claude stays local.
+!.claude/scripts/
+.claude/scripts/*
+!.claude/scripts/docs-lint.py
+!.claude/commands/
+.claude/commands/*
+!.claude/commands/docs-*.md
 
 # Development and private continuation state
 node_modules/

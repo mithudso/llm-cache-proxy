@@ -467,7 +467,8 @@ behavior tests, although their coverage is not part of that numeric gate. [src: 
 Node 22+ supplies the coverage flags. CI checks Node 22 and 24; runtime remains Node [src: docs/TESTING.md]
 18-compatible. A separate legacy-runtime smoke run exercises the suite without [src: docs/TESTING.md]
 coverage flags. Concurrency between files is safe because each uses temporary homes [src: docs/TESTING.md]
-and ephemeral ports. Disk-HIT assertions poll for metadata publication. Short observation windows remain [src: docs/TESTING.md]
+and ephemeral ports. Disk-HIT assertions poll with [src: docs/TESTING.md]
+`P.settled()` or `P.waitForEntry()`. Short observation windows remain [src: docs/TESTING.md]
 for negative asynchronous assertions; avoid longer arbitrary sleeps in new tests. [src: docs/TESTING.md]
 
 ## Paid/manual tests [src: docs/TESTING.md]

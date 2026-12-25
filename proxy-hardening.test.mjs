@@ -85,7 +85,7 @@ test('usage accepts JSON whitespace and coalesced history survives a restart', a
 test('new cache bodies and metadata have private permissions and integrity checks', async () => {
   const body = uniq();
   await post(P.port, body);
-  await sleep(30);
+  await P.waitForEntry(body);
   const files = P.entries().filter(f => f.endsWith('.json'));
   const metaFile = path.join(P.dir, 'entries', files.at(-1));
   for (const file of P.entries()) assert.equal(fs.statSync(path.join(P.dir, 'entries', file)).mode & 0o077, 0);
@@ -104,7 +104,7 @@ test('invalid limits and optional matching/pricing configuration fail validation
 test('tampered cached bytes fail integrity validation and refetch', async () => {
   const body = uniq();
   await post(P.port, body);
-  await sleep(20);
+  await P.waitForEntry(body);
   const crypto = await import('node:crypto');
   const key = crypto.createHash('sha256').update(body.model + '\n').update(JSON.stringify(body)).digest('hex');
   fs.writeFileSync(path.join(P.dir, 'entries', key + '.bin'), 'partial bytes');
@@ -144,6 +144,7 @@ test('failed cache persistence preserves the live response and logs a safe error
     const logFile = path.join(P.dir, 'proxy.log');
     for (let i = 0; i < 100 && (!fs.existsSync(logFile) || !fs.readFileSync(logFile, 'utf8').includes('CACHE_WRITE_FAILED')); i++) await sleep(5);
     assert.match(fs.readFileSync(logFile, 'utf8'), /CACHE_WRITE_FAILED response forwarded without caching/);
+    await P.settled();
     const rows = fs.readFileSync(path.join(P.dir, 'metrics.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
     assert.equal(rows.at(-1).cached, false);
   } finally { fs.rmSync(entries); fs.renameSync(saved, entries); }

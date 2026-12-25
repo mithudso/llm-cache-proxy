@@ -20,7 +20,7 @@ test('oversized request bodies return 413 without an upstream call', async () =>
 
 test('bypassed responses never claim to have been stored', async () => {
   await post(P.port, uniq(), { 'x-cache-bypass': '1' });
-  await sleep(20);
+  await P.settled();
   const rows = fs.readFileSync(path.join(P.dir, 'metrics.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(rows.at(-1).cached, false);
   assert.equal(P.entries().length, 0);
