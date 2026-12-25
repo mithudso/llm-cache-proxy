@@ -11,7 +11,7 @@ tool, not a tenant-isolated gateway. It does not provide TLS on its listening so
 
 | Threat | Mitigation / limit |
 |---|---|
-| Spoofing | Shared x-cache-auth on all routes except exact /health; loopback default |
+| Spoofing | Shared token (x-cache-auth, x-api-key or Bearer) on all routes except exact /health; loopback default |
 | Tampering | API-context cache identity, complete-stream checks, validated config and coherent cache reads |
 | Repudiation | Request outcomes and metrics ledger; no tamper-proof audit trail |
 | Information disclosure | New cache files private; real key replaces client auth; local control headers stripped |

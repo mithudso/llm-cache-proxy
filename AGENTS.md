@@ -3,6 +3,14 @@
 Read [CLAUDE.md](CLAUDE.md), [development](docs/DEVELOPMENT.md) and the
 [project wiki](docs/wiki/README.md) before changing this repository.
 
+OpenCode, OpenClaw and Hermes read this file directly. Essentials:
+
+- `npm run validate` is the offline gate. `node --test <file>.test.mjs` runs one file.
+- `npm run docs:generate` refreshes generated indexes after any file change.
+- `proxy-a.mjs` is the server, `cli.mjs` and `cachectl-a.sh` the controllers, `lib/`
+  shared helpers. Client setup is in [agent clients](docs/AGENT-CLIENTS.md).
+- `npm run test:fidelity` and `python3 bench.py` spend money. Do not run them unasked.
+
 No repository-local agents are shipped under `.claude/agents/` or `.github/agents/`.
 There are no required agent tools, models or external credentials for offline work.
 Use focused agents when the requested workflow requires delegation; assign explicit

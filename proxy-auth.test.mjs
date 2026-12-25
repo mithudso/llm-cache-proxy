@@ -1,10 +1,11 @@
 // Non-loopback bind WITH an auth token: binds all interfaces, enforces x-cache-auth.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { boot, post, get, uniq } from './test-helpers.mjs';
+import { boot, post, get, uniq, jsonResponder } from './test-helpers.mjs';
 
+const TOKEN = 'secret';
 let P;
-before(async () => { P = await boot({ env: { CACHE_HOST: '0.0.0.0', CACHE_AUTH_TOKEN: 'secret' } }); });
+before(async () => { P = await boot({ env: { CACHE_HOST: '0.0.0.0', CACHE_AUTH_TOKEN: TOKEN } }); });
 after(() => P.close());
 
 test('/health stays open without the token', async () => {
@@ -27,4 +28,17 @@ test('requests with the correct token pass through', async () => {
 
 test('/stats also requires the token', async () => {
   assert.equal((await get(P.port, '/stats')).status, 401);
+});
+
+test('the token is accepted as a client API key and never reaches the upstream', async () => {
+  let seen;
+  P.setResponder((req, res, body, state) => { seen = req.headers; jsonResponder(req, res, body, state); });
+  for (const headers of [{ 'x-api-key': TOKEN }, { authorization: `Bearer ${TOKEN}` }]) {
+    assert.equal((await post(P.port, uniq(), headers)).status, 200);
+    assert.equal(seen['x-api-key'], 'test-key');
+    assert.ok(!JSON.stringify(seen).includes(TOKEN));
+  }
+  for (const headers of [{ 'x-api-key': 'wrong' }, { authorization: 'Bearer wrong' }, { authorization: TOKEN }, { 'x-api-key': '' }]) {
+    assert.equal((await post(P.port, uniq(), headers)).status, 401);
+  }
 });

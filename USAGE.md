@@ -27,6 +27,8 @@ Shell code and command substitution in `.env` are never executed.
 | GET | `/monitor` | Live SSE events; may contain response snippets |
 
 When configured, send `x-cache-auth: <token>` to every endpoint except `/health`.
+The token also works as the client API key (`x-api-key` or `Authorization: Bearer`).
+`POST /messages` is an alias for `/v1/messages`.
 `x-cache-bypass: 1` disables caching for a request. `x-cache` identifies `MISS`,
 `HIT`, `HIT-NORM`, `HIT-SUFFIX`, `HIT-COALESCED`, `MISS-COALESCED` or `ERROR`.
 A successful liveness probe does not prove an API key works upstream.
@@ -51,8 +53,9 @@ private response text. Keep exported JSON and inspected bodies private.
 Copy `normalize.json.example` to `~/.llm-cache-a/normalize.json`, review the patterns,
 run `./cachectl-a.sh validate`, then restart deliberately.
 `system_strip` and `message_strip` are arrays of JavaScript regex strings applied
-to string system/message content. Matches become `<NORM>`. Structured content blocks
-are preserved. `suffix_only` defaults false; `suffix_turns` defaults to 3 and must
+to string system/message content. Matches become `<NORM>`. Set `text_blocks: true` to
+include `text` blocks; other structured blocks are always preserved.
+`normalize.agents.json.example` is a preset for [agent clients](docs/AGENT-CLIENTS.md). `suffix_only` defaults false; `suffix_turns` defaults to 3 and must
 be a positive integer. Suffix matching ignores earlier messages and may serve an
 answer from a different conversation. Patterns can also merge semantically distinct
 requests. Use only when your workload justifies these equivalences.

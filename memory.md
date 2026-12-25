@@ -1,5 +1,13 @@
 # llm-cache-proxy maintenance log
 
+## v2.0.8 - 2026-12-25
+
+- User request: Optimize this repo for use with OpenClaw, Hermes and OpenCode.
+- Completed: Client guide and normalization preset, opt-in text-block normalization,
+  idle upstream timeout, token accepted as client API key, `/messages` alias, JSON 404.
+- Verification: Real clients ran against a local mock upstream; offline gate passed.
+- Next steps: Live paid checks, multi-turn tool runs and release publication stay separate.
+
 ## v2.0.7 - 2026-11-12
 
 - User request: Run repo-bootstrapper and code-deep-optimizer.

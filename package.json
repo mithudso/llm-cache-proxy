@@ -1,6 +1,6 @@
 {
   "name": "llm-cache-proxy",
-  "version": "2.0.7",
+  "version": "2.0.8",
   "files": [
     "proxy-a.mjs",
     "cachectl-a.sh",
@@ -10,10 +10,12 @@
     "test-fidelity.mjs",
     "test-normalize-example.mjs",
     "normalize.json.example",
+    "normalize.agents.json.example",
     "USAGE.md",
     "README.md",
     "LICENSE",
     "lib/",
+    "docs/AGENT-CLIENTS.md",
     "docs/ARCHITECTURE.md",
     "docs/COMPONENTS.md",
     "docs/DEVELOPMENT.md",
