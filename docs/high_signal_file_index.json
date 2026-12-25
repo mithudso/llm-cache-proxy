@@ -343,6 +343,14 @@
     "patterns": []
   },
   {
+    "path": "docs/index.md",
+    "purpose": "Maintained project reference.",
+    "layer": "docs",
+    "exports": [],
+    "depends_on": [],
+    "patterns": []
+  },
+  {
     "path": "docs/integrations-and-assumptions.md",
     "purpose": "Maintained project reference.",
     "layer": "docs",
@@ -352,6 +360,14 @@
   },
   {
     "path": "docs/known-issues.md",
+    "purpose": "Maintained project reference.",
+    "layer": "docs",
+    "exports": [],
+    "depends_on": [],
+    "patterns": []
+  },
+  {
+    "path": "docs/log.md",
     "purpose": "Maintained project reference.",
     "layer": "docs",
     "exports": [],
@@ -383,6 +399,22 @@
     "patterns": []
   },
   {
+    "path": "docs/operations/releasing.md",
+    "purpose": "Maintained project reference.",
+    "layer": "docs",
+    "exports": [],
+    "depends_on": [],
+    "patterns": []
+  },
+  {
+    "path": "docs/raw/README.md",
+    "purpose": "Maintained project reference.",
+    "layer": "docs",
+    "exports": [],
+    "depends_on": [],
+    "patterns": []
+  },
+  {
     "path": "docs/requirements.md",
     "purpose": "Maintained project reference.",
     "layer": "docs",
@@ -392,6 +424,14 @@
   },
   {
     "path": "docs/runbooks/operations.md",
+    "purpose": "Maintained project reference.",
+    "layer": "docs",
+    "exports": [],
+    "depends_on": [],
+    "patterns": []
+  },
+  {
+    "path": "docs/subsystems/agent-client-support.md",
     "purpose": "Maintained project reference.",
     "layer": "docs",
     "exports": [],

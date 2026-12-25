@@ -1,0 +1,15 @@
+# Work log
+
+Append-only. Newest entries at the bottom.
+
+---
+
+## [2026-12-25] setup | docs/ wiki scaffolded
+
+- Categories: concepts - architecture - subsystems - decisions - reference - operations - history
+- Baseline commit: `fa1e72e`
+- Created: `docs/{CLAUDE,index,log}.md`, `raw/`, 4 `.claude/commands/docs-*`,
+  and `.claude/scripts/docs-lint.py`
+
+- Started in grow mode with two pages: agent-client-support and releasing
+- Existing documents under `docs/` were not split or moved
