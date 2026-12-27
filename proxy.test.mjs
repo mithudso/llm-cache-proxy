@@ -145,6 +145,25 @@ test('coalescing replays a non-200 result to waiters (MISS-COALESCED)', async ()
   assert.deepEqual([a.xcache, b.xcache].sort(), ['MISS', 'MISS-COALESCED']);
   assert.equal(a.status, 429);
   assert.equal(b.status, 429);
+
+  // A failed waiter completes a client call, not a second upstream request.
+  // Keep the next upstream pending across a full turn of the event loop.
+  await P.settled();
+  let release;
+  const started = new Promise(resolve => P.setResponder((req, res, raw, state) => {
+    release = () => jsonResponder(req, res, raw, state);
+    resolve();
+  }));
+  const next = post(P.port, uniq());
+  await started;
+  const waiting = P.settled();
+  const premature = await Promise.race([
+    waiting.then(() => true),
+    new Promise(resolve => setImmediate(resolve, false)),
+  ]);
+  release();
+  await Promise.all([next, waiting]);
+  assert.equal(premature, false, 'the fixture settled while the upstream was still pending');
 });
 
 test('expired entries (TTL elapsed) are treated as a miss', async () => {

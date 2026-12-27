@@ -5,7 +5,10 @@ created: 2026-12-26
 updated: 2026-12-26
 sources:
   - ext: https://github.com/mithudso/llm-cache-proxy/commit/f589523df62805bdcd1fb93d894a48079811fb13
-verified_at: f589523
+  - ext: https://github.com/mithudso/llm-cache-proxy/pull/38
+  - code: proxy-stream-errors.test.mjs
+  - code: cachectl.test.mjs
+verified_at: 16157ba
 ---
 
 # December proxy and tooling review
@@ -14,7 +17,23 @@ The starting revision passed 123 Node tests, 12 normalization examples and
 three Python tests. Six additional local scenarios reproduced incorrect replay,
 misleading offline totals, unusable startup guidance, lost setup options,
 inconsistent validation and duplicate log records. The 2.0.11 changes add
-regression tests for these cases. Run `npm run validate` to check the candidate.
+regression tests for these cases. A seventh case exposed installation failure
+when the shell had no `USER` variable. All seven passed on the merged tree.
+
+## Verification
+
+The local `npm run validate` gate passed 163 Node tests, 12 normalization
+examples and six Python tests. Proxy coverage reached 98.33% of lines,
+93.62% of branches and 97.50% of functions. The isolated package contained
+38 files matching the reviewed source. CI passed on Node 18, 22 and 24.
+The merged tree at `16157ba` matched the tested tree byte for byte.
+
+The subsequent documentation check exposed a timing issue in the test
+harness. A shared failure can complete two client calls from one upstream
+request. The fixture now waits for both client records while counting only
+the original request as upstream work. A regression holds the next response
+open to verify that the wait cannot return early. The stream suite then
+passed ten consecutive runs.
 
 ## Changes to observable behavior
 
@@ -34,10 +53,11 @@ regression tests for these cases. Run `npm run validate` to check the candidate.
 ## Documentation and inspection limits
 
 Two independent code reviews found eleven further issues. Regression tests
-reproduced them before repair, including a cached HTML maintenance page and a
-false ready signal when a different listener owned the port. Both received
-targeted tests. The second review reached the review limit. The final changes
-have automated checks but no third independent code review.
+reproduced a cached HTML maintenance page (`proxy-stream-errors.test.mjs:134`)
+and a false ready signal when another listener owned the port
+(`cachectl.test.mjs:157`). The final fixes passed automated checks. The review
+ledger keeps eleven files affected by the second review eligible for a fresh
+independent check.
 
 The generator now rebases local links, preserves Markdown tables and code
 blocks, and checks facts against headings and source text. Ten fixed literal

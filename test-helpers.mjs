@@ -71,13 +71,27 @@ export async function boot({ responder = jsonResponder, env = {}, quiet = true, 
   const server = mod.start(0);
   if (!server.listening) await new Promise((r) => server.once('listening', r));
   const port = server.address().port;
-  const metricRows = () => { try { return fs.readFileSync(path.join(dir, 'metrics.jsonl'), 'utf8').split('\n').length - 1; } catch { return 0; } };
-  const seededRows = metricRows();
-  // The client response ends before the proxy stores the entry and its aliases, then counts
-  // the call, then appends its metrics row. Wait for all of it instead of sleeping.
+  const seedBytes = Buffer.byteLength(seedMetrics ?? '');
+  // The client can finish before decoding, cache writes and accounting. Every
+  // client needs a row, but a shared failure has just one upstream completion.
   const settled = () => waitFor(() => {
-    const { calls, misses, errors } = mod.statsObj().session;
-    return misses + errors >= state.total && metricRows() - seededRows >= calls;
+    const { calls } = mod.statsObj().session;
+    if (!calls) return state.total === 0;
+    let rows;
+    try {
+      rows = fs.readFileSync(path.join(dir, 'metrics.jsonl')).subarray(seedBytes).toString('utf8').split('\n');
+    } catch (error) {
+      if (error.code === 'ENOENT') return false;
+      throw error;
+    }
+    rows.pop(); // Ignore an unfinished final line while appendFile is pending.
+    if (rows.length < calls) return false;
+    let upstream = 0;
+    for (const row of rows) {
+      const { event, coalesced } = JSON.parse(row);
+      if (!coalesced && (event === 'miss' || event === 'error')) upstream++;
+    }
+    return upstream >= state.total;
   });
 
   return {

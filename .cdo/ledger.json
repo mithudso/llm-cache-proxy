@@ -1106,7 +1106,7 @@
     "T4"
    ],
    "review_contract": "cdo-file-coverage-v2",
-   "sha": "83d16ee3d60e0783b7aff6fbbc70de2941ae0a73",
+   "sha": "721a0733364f458bb06297f7e4b9c17c39da6c30",
    "verdict": "CLEAN"
   },
   "scripts/check-doc-indexes.mjs": {
@@ -1272,7 +1272,7 @@
   },
   "test-helpers.mjs": {
    "date": "2026-12-26",
-   "findings": 0,
+   "findings": 1,
    "mode": "full",
    "na_passes": {},
    "passes": [
@@ -1293,7 +1293,7 @@
     "T4"
    ],
    "review_contract": "cdo-file-coverage-v2",
-   "sha": "024ad7d1f13b083c70979cae00263dbbd76bdefc",
+   "sha": "21c1659e44083db234a730bf98dfc7b5a8cc0c49",
    "verdict": "CLEAN"
   },
   "test-normalize-example.mjs": {
@@ -1418,6 +1418,99 @@
    "skipped_unchanged": 0,
    "started": "2026-12-27T03:36:50Z",
    "status": "BLIND-AUDIT-DISSENT"
+  },
+  {
+   "deferred": 0,
+   "finished": "2026-12-27T04:06:21Z",
+   "id": "2026-12-27T04:05:47Z",
+   "mode": "incremental",
+   "passes": {
+    "C1": {
+     "files": 2,
+     "state": "ran"
+    },
+    "C2": {
+     "files": 2,
+     "state": "ran"
+    },
+    "C3": {
+     "files": 2,
+     "state": "ran"
+    },
+    "M1": {
+     "files": 2,
+     "state": "ran"
+    },
+    "M2": {
+     "files": 2,
+     "state": "ran"
+    },
+    "M3": {
+     "files": 0,
+     "reason": "Two-file CI fixture correction only. Repository-wide scope recorded in preceding full run.",
+     "state": "na"
+    },
+    "M4": {
+     "files": 2,
+     "state": "ran"
+    },
+    "M5": {
+     "files": 0,
+     "reason": "Two-file CI fixture correction only. Repository-wide scope recorded in preceding full run.",
+     "state": "na"
+    },
+    "P1": {
+     "files": 2,
+     "state": "ran"
+    },
+    "P2": {
+     "files": 2,
+     "state": "ran"
+    },
+    "S1": {
+     "files": 2,
+     "state": "ran"
+    },
+    "S2": {
+     "files": 2,
+     "state": "ran"
+    },
+    "S3": {
+     "files": 2,
+     "state": "ran"
+    },
+    "S4": {
+     "files": 2,
+     "state": "ran"
+    },
+    "S5": {
+     "files": 2,
+     "state": "ran"
+    },
+    "T1": {
+     "files": 2,
+     "state": "ran"
+    },
+    "T2": {
+     "files": 0,
+     "reason": "Two-file CI fixture correction only. Repository-wide scope recorded in preceding full run.",
+     "state": "na"
+    },
+    "T3": {
+     "files": 0,
+     "reason": "Two-file CI fixture correction only. Repository-wide scope recorded in preceding full run.",
+     "state": "na"
+    },
+    "T4": {
+     "files": 2,
+     "state": "ran"
+    }
+   },
+   "reviewed": 2,
+   "silent_drops": [],
+   "skipped_unchanged": 0,
+   "started": "2026-12-27T04:05:47Z",
+   "status": "CLEAN (two-file CI fixture correction only)"
   }
  ],
  "version": 1

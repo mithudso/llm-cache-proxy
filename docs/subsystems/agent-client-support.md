@@ -11,7 +11,7 @@ sources:
   - code: proxy-auth.test.mjs
   - code: proxy-suffix.test.mjs
   - code: proxy-normalize.test.mjs
-verified_at: f589523
+verified_at: 16157ba
 ---
 
 # Agent client support
@@ -37,9 +37,13 @@ because their content decides the model's next action.
 > ⚠️ Never set `suffix_only: true` in the agent preset. It drops earlier turns from the
 > key, so a tool call from one task can replay in another.
 
-> ⚠️ Keep exact, normalized and suffix keys separate. A literal `<NORM>` or a
-> conversation containing only the final turns is a distinct request. The
-> regression tests cover both request orders and check upstream call counts.
+The proxy checks the exact key first (`proxy-a.mjs:338`). After a miss, it
+tries a normalized key only if a pattern changed some text, and a suffix key
+only if the conversation exceeds the configured window (`proxy-a.mjs:113`).
+
+> ⚠️ Keep the tier prefixes in `proxy-a.mjs:290`. A literal `<NORM>` or a
+> conversation containing only the final turns is a distinct request.
+> `proxy-suffix.test.mjs:103` checks both request orders and upstream call counts.
 
 ## Authentication
 
