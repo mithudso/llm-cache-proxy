@@ -6,8 +6,11 @@
   eviction, controller parity, explorer behavior and offline measurement.
 - Updated installation guidance, command references and generated retrieval
   files. See [review and test map](docs/history/code-deep-optimizer-2026-12-26.md).
-- Resume with `npm run validate` in a disposable home, check the final PR and
-  verify the merged content on main. Publishing and paid runs remain separate.
+- PR #38 merged at `16157ba`. Its tree matched the reviewed candidate. The
+  offline gate passed 163 Node, 12 example and 6 Python tests. CI passed on
+  Node 18, 22 and 24. Publishing and paid runs remain separate.
+- The two independent reviews reached their limit. Recheck the 11 partial
+  ledger entries in the next review. The fixes passed their regressions.
 - Legacy partial matches may persist until expiry. Do not clear a user's cache
   during an upgrade.
 
