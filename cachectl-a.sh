@@ -52,8 +52,28 @@ _owned_pid() {
   ' shell-pid "$REPO/lib/controller.mjs" "$pid" "$PROXY"
 }
 
+# The PID file is shared across checkouts. ps may fail for a live process.
+# Only a confirmed missing PID is stale. Only an owned process may be stopped.
+_guard_pidfile() {
+  [ -e "$PIDFILE" ] || [ -L "$PIDFILE" ] || return 0
+  "$NODE_BIN" --input-type=module -e '
+    import fs from "node:fs";
+    import { processCommand, isProxyCommand, readProxyPid, stopProxy } from "./lib/controller.mjs";
+    const [action, file, proxy] = process.argv.slice(1);
+    try {
+      if (!fs.lstatSync(file).isFile()) throw new Error("Expected a regular PID file");
+      if (action === "stop") stopProxy(file, proxy);
+      else {
+        const command = processCommand(readProxyPid(fs.readFileSync(file, "utf8")));
+        if (command && isProxyCommand(command, proxy)) throw new Error("Proxy already running. Stop it before installing or starting a service.");
+        if (command) throw new Error("PID belongs to another process. Refusing to replace its PID file");
+      }
+    } catch (error) { console.error(error.message); process.exitCode = 1; }
+  ' "$1" "$PIDFILE" "$PROXY"
+}
+
 _owned_service() {
-  [ -f "$1" ] || return 1
+  [ -f "$1" ] && [ ! -L "$1" ] || return 1
   "$NODE_BIN" -e '
     const fs = require("node:fs");
     const [file, script, proxy] = process.argv.slice(1);
@@ -64,9 +84,16 @@ _owned_service() {
   ' "$1" "$REPO/cachectl-a.sh" "$PROXY"
 }
 
+_guard_service() {
+  [ -e "$1" ] || [ -L "$1" ] || return 0
+  _owned_service "$1" && return 0
+  echo "Cannot verify service ownership for this checkout. Leaving $1 unchanged." >&2
+  return 1
+}
+
 _load_env
 _refresh_settings
-mkdir -p "$HOME/.llm-cache-a"
+( umask 077; mkdir -p "$HOME/.llm-cache-a" )
 
 _stop() {
   # On macOS with a launchd agent installed, unload the plist first so launchd
@@ -79,10 +106,7 @@ _stop() {
   if [ "$(uname -s)" = Linux ] && command -v systemctl >/dev/null 2>&1 && _owned_service "$unit"; then
     systemctl --user stop llm-cache-proxy.service || return 1
   fi
-  local pid=""
-  [ ! -f "$PIDFILE" ] || pid=$(cat "$PIDFILE")
-  if _owned_pid "$pid"; then kill "$pid" 2>/dev/null || true; fi
-  rm -f "$PIDFILE"
+  _guard_pidfile stop
   # Wait up to 5s for the port to be free before returning
   for _i in 1 2 3 4 5; do
     lsof -ti :"$PORT" -sTCP:LISTEN >/dev/null 2>&1 || break
@@ -102,14 +126,14 @@ _setup() {
   printf "Cache TTL seconds [604800]: "; read -r T; T="${T:-604800}"
   printf "Max cache entries [5000]: ";   read -r M; M="${M:-5000}"
   printf "Bind host [127.0.0.1] (0.0.0.0 exposes it to the network — needs a token): "; read -r H; H="${H:-127.0.0.1}"
-  case "$P:$T:$M" in *[!0-9:]*) echo "port, TTL, and entry count must be positive integers." >&2; return 1 ;; esac
-  if [ "$P" -lt 1 ] || [ "$P" -gt 65535 ] || [ "$T" -lt 1 ] || [ "$M" -lt 1 ]; then
-    echo "port must be 1-65535; TTL and entry count must be positive." >&2; return 1
+  if ! [[ "$P" =~ ^[0-9]+$ && "$T" =~ ^[0-9]+$ && "$M" =~ ^[0-9]+$ ]]; then
+    echo "port, TTL, and entry count must be whole numbers." >&2; return 1
   fi
-  TOK=""
+  TOK="${CACHE_AUTH_TOKEN:-}"
   case "$H" in
     127.0.0.1|::1|localhost) ;;
-    *) printf "Auth token (required for a non-loopback host) [random]: "; read -r TOK
+    *) printf "Auth token (required for a non-loopback host) [keep or generate]: "; read -r -s NEW_TOKEN; printf '\n'
+       TOK="${NEW_TOKEN:-$TOK}"
        [ -n "$TOK" ] || TOK=$("$NODE_BIN" -e 'process.stdout.write(require("crypto").randomBytes(18).toString("hex"))')
        echo "  clients must send x-cache-auth with the configured token." ;;
   esac
@@ -117,12 +141,16 @@ _setup() {
     printf '%s\0' "$KEY" "$P" "$T" "$M" "$H" "$TOK" | "$NODE_BIN" --input-type=module -e '
       import { pathToFileURL } from "node:url";
       import fs from "node:fs";
-      const { parseEnvText, writeEnvFile } = await import(pathToFileURL(process.argv[2]));
+      import { readLimits } from "./lib/proxy-validation.mjs";
+      const { parseEnvText, writeEnvFile, readControllerConfig } = await import(pathToFileURL(process.argv[2]));
       const chunks = []; for await (const chunk of process.stdin) chunks.push(chunk);
       const values = Buffer.concat(chunks).toString().split("\0");
       const names = ["ANTHROPIC_API_KEY_REAL", "CACHE_PORT", "CACHE_TTL_SEC", "CACHE_MAX_ENTRIES", "CACHE_HOST", "CACHE_AUTH_TOKEN"];
       const previous = fs.existsSync(process.argv[3]) ? parseEnvText(fs.readFileSync(process.argv[3], "utf8")) : {};
-      writeEnvFile(process.argv[3], { ...previous, ...Object.fromEntries(names.map((name, i) => [name, values[i]])) });
+      const settings = Object.fromEntries(names.map((name, i) => [name, values[i]]));
+      try { readControllerConfig(settings); readLimits(settings); }
+      catch (error) { console.error(error.message); process.exit(1); }
+      writeEnvFile(process.argv[3], { ...previous, ...settings });
     ' shell-setup "$REPO/lib/controller.mjs" "$REPO/.env" )
   chmod 600 .env
   echo "Wrote ./.env (chmod 600, gitignored). Start it with:  $0 on"
@@ -130,6 +158,7 @@ _setup() {
 
 _write_launchd_plist() {
   local plist="$HOME/Library/LaunchAgents/com.llm-cache-proxy.plist"
+  _guard_service "$plist"
   mkdir -p "$(dirname "$plist")"
   "$NODE_BIN" - "$plist" "$REPO/cachectl-a.sh" "$LOGFILE" "${1:-0}" "$(dirname "$NODE_BIN"):/usr/bin:/bin:/usr/sbin:/sbin" <<'NODE'
 const fs = require('node:fs');
@@ -152,6 +181,7 @@ NODE
 
 _write_systemd_unit() {
   local unit="$HOME/.config/systemd/user/llm-cache-proxy.service"
+  _guard_service "$unit"
   mkdir -p "$(dirname "$unit")"
   "$NODE_BIN" - "$unit" "$REPO" "${1:-0}" "$(dirname "$NODE_BIN"):/usr/bin:/bin" <<'NODE'
 const fs = require('node:fs');
@@ -176,14 +206,24 @@ WantedBy=default.target
 NODE
 }
 
+_preflight() {
+  "$NODE_BIN" --input-type=module -e '
+    import { readStartupConfig } from "./lib/controller.mjs";
+    try { readStartupConfig(); }
+    catch (error) { console.error(error.message); process.exitCode = 1; }
+  '
+}
+
 # Install a boot service that auto-restarts on failure (systemd on Linux, launchd on macOS).
 _install() {
+  _guard_pidfile install
   [ -n "${ANTHROPIC_API_KEY_REAL:-}" ] || { echo "set up .env first:  $0 setup" >&2; exit 1; }
+  _preflight
   if [ "$(uname -s)" = Linux ] && command -v systemctl >/dev/null 2>&1; then
     _write_systemd_unit
     systemctl --user daemon-reload
     systemctl --user enable --now llm-cache-proxy.service
-    loginctl enable-linger "$USER" >/dev/null 2>&1 || true   # let it start at boot before login
+    loginctl enable-linger >/dev/null 2>&1 || true   # default to the calling user, even in a minimal shell
     echo "installed systemd user service (start-on-boot + restart-on-failure)."
     echo "  systemctl --user status llm-cache-proxy"
   elif command -v launchctl >/dev/null 2>&1; then
@@ -202,9 +242,11 @@ _uninstall() {
   UNIT="$HOME/.config/systemd/user/llm-cache-proxy.service"
   PL="$HOME/Library/LaunchAgents/com.llm-cache-proxy.plist"
   if command -v systemctl >/dev/null 2>&1 && [ -f "$UNIT" ]; then
+    _guard_service "$UNIT"
     systemctl --user disable --now llm-cache-proxy.service 2>/dev/null || true
     rm -f "$UNIT"; systemctl --user daemon-reload; echo "removed systemd user service."
   elif command -v launchctl >/dev/null 2>&1 && [ -f "$PL" ]; then
+    _guard_service "$PL"
     launchctl unload "$PL" 2>/dev/null || true; rm -f "$PL"; echo "removed launchd agent."
   else
     echo "no installed service found."
@@ -233,61 +275,32 @@ _validate() {
     esac
   fi
 
-  local cache_port="${CACHE_PORT:-4000}"
-  case "$cache_port" in
-    ''|*[!0-9]*) echo "  ✗ CACHE_PORT=$cache_port — not a number" ; errors=$((errors+1)) ;;
-    *) if [ "$cache_port" -ge 1 ] 2>/dev/null && [ "$cache_port" -le 65535 ] 2>/dev/null; then
-         echo "  ✓ CACHE_PORT=$cache_port"
-       else
-         echo "  ✗ CACHE_PORT=$cache_port — out of range (1-65535)" ; errors=$((errors+1))
-       fi ;;
-  esac
-
   local limits_message
-  if limits_message=$("$NODE_BIN" --input-type=module -e '
-    import { readLimits } from "./lib/proxy-validation.mjs";
-    try { readLimits(process.env); }
-    catch (error) { console.error(error.message); process.exitCode = 1; }
-  ' 2>&1); then
+  if limits_message=$(_preflight 2>&1); then
+    echo "  ✓ CACHE_PORT=$PORT"
+    echo "  ✓ CACHE_HOST=${CACHE_HOST:-127.0.0.1}"
     echo "  ✓ Runtime limits — valid"
   else
     echo "  ✗ Runtime limits — $limits_message"
     errors=$((errors+1))
   fi
 
-  echo "  ✓ CACHE_HOST=${CACHE_HOST:-127.0.0.1}"
   [ -n "${CACHE_AUTH_TOKEN:-}" ] && echo "  ✓ CACHE_AUTH_TOKEN — set (token-gated exposure enabled)"
-  case "${CACHE_HOST:-127.0.0.1}" in
-    127.0.0.1|::1|localhost) ;;
-    *) if [ -z "${CACHE_AUTH_TOKEN:-}" ]; then
-         echo "  ✗ CACHE_AUTH_TOKEN — required for a non-loopback host"; errors=$((errors+1))
-       fi ;;
-  esac
+
+  local config_errors=$errors
 
   # normalize.json
   local NORM="$HOME/.llm-cache-a/normalize.json"
   if [ -f "$NORM" ]; then
     local norm_err
-    if norm_err=$("$NODE_BIN" -e "
+    if norm_err=$("$NODE_BIN" --input-type=module -e '
+      import fs from "node:fs";
+      import { validateNormalization } from "./lib/proxy-validation.mjs";
       try {
-        const raw = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));
-        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('must be a JSON object');
-        for (const f of ['system_strip','message_strip']) {
-          const a = raw[f];
-          if (a !== undefined && !Array.isArray(a)) throw new Error(f + ' must be an array');
-          if (Array.isArray(a)) a.forEach(p => {
-            if (typeof p !== 'string') throw new Error(f + ' patterns must be strings');
-            try { new RegExp(p, 'gs'); }
-            catch(e) { throw new Error('invalid regex in ' + f + ': ' + JSON.stringify(p)); }
-          });
-        }
-        if (raw.suffix_only !== undefined && typeof raw.suffix_only !== 'boolean') throw new Error('suffix_only must be boolean');
-        if (raw.suffix_turns !== undefined && (!Number.isSafeInteger(raw.suffix_turns) || raw.suffix_turns < 1))
-          throw new Error('suffix_turns must be a positive integer');
-        const sc=(raw.system_strip||[]).length, mc=(raw.message_strip||[]).length;
-        process.stdout.write('valid JSON (' + sc + ' system_strip, ' + mc + ' message_strip pattern(s); suffix_only=' + !!raw.suffix_only + ')');
-      } catch(e) { process.stderr.write(e.message); process.exit(1); }
-    " "$NORM" 2>&1); then
+        const config = validateNormalization(JSON.parse(fs.readFileSync(process.argv[1], "utf8")));
+        console.log(`valid JSON (${config.systemRe.length} system_strip, ${config.messageRe.length} message_strip pattern(s); suffix_only=${config.suffix_only})`);
+      } catch (error) { console.error(error.message); process.exitCode = 1; }
+    ' "$NORM" 2>&1); then
       echo "  ✓ normalize.json — $norm_err"
     else
       echo "  ✗ normalize.json — $norm_err"
@@ -301,17 +314,14 @@ _validate() {
   local PRICES="$HOME/.llm-cache-a/prices.json"
   if [ -f "$PRICES" ]; then
     local prices_out
-    if prices_out=$("$NODE_BIN" -e "
+    if prices_out=$("$NODE_BIN" --input-type=module -e '
+      import fs from "node:fs";
+      import { validatePrices } from "./lib/proxy-validation.mjs";
       try {
-        const raw = JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8'));
-        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('must be a JSON object');
-        for (const [k,v] of Object.entries(raw)) {
-          if (!Array.isArray(v)||v.length!==2||v.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0))
-            throw new Error('\"' + k + '\" must be [inputPricePerToken, outputPricePerToken]');
-        }
-        process.stdout.write('valid JSON (' + Object.keys(raw).length + ' model override(s))');
-      } catch(e) { process.stderr.write(e.message); process.exit(1); }
-    " "$PRICES" 2>&1); then
+        const prices = validatePrices(JSON.parse(fs.readFileSync(process.argv[1], "utf8")));
+        console.log(`valid JSON (${Object.keys(prices).length} model override(s))`);
+      } catch (error) { console.error(error.message); process.exitCode = 1; }
+    ' "$PRICES" 2>&1); then
       echo "  ✓ prices.json — $prices_out"
     else
       echo "  ✗ prices.json — $prices_out"
@@ -325,36 +335,46 @@ _validate() {
   echo ""
   echo "Runtime (proxy at :${PORT}):"
   local health_code
-  health_code=$(_curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/health" 2>/dev/null || true)
+  if [ "$config_errors" -gt 0 ]; then
+    health_code=skipped
+  elif health_code=$(_curl -s -o /dev/null -w "%{http_code}" "${BASE_URL}/health"); then
+    :
+  else
+    case $? in
+      7) health_code=offline ;;
+      28) health_code="timed out" ;;
+      *) health_code="probe failed" ;;
+    esac
+  fi
   case "$health_code" in
+    skipped)
+      echo "  - skipped because configuration is invalid" ;;
     200)
       echo "  ✓ GET /health → 200"
 
-      local stats_body stats_code stats_summary
-      stats_body=$(_curl -s -w "\n__STATUS__%{http_code}" ${AUTH_HDR[@]+"${AUTH_HDR[@]}"} "${BASE_URL}/stats" 2>/dev/null || echo "")
-      stats_code=$(printf '%s' "$stats_body" | grep -o '__STATUS__[0-9]*' | grep -o '[0-9]*' || true)
-      if [ "$stats_code" = "200" ]; then
-        stats_summary=$(printf '%s' "$stats_body" | grep -v '__STATUS__' | "$NODE_BIN" -e '
-          let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{
-            try { const j=JSON.parse(s); process.stdout.write(j.calls+" calls, "+j.hits+" hits, "+j.hit_rate_pct+"% hit rate, cache "+j.cache); }
-            catch { process.stdout.write("(parse error)"); }
-          });
-        ' 2>/dev/null || echo "(parse error)")
-        echo "  ✓ GET /stats → 200 ($stats_summary)"
-      else
-        echo "  ✗ GET /stats → ${stats_code:-no response}"
+      local route response code summary
+      for route in /stats /metrics; do
+        if ! response=$(_curl -s -w "\n__STATUS__%{http_code}" ${AUTH_HDR[@]+"${AUTH_HDR[@]}"} "$BASE_URL$route"); then
+          echo "  ✗ GET $route → no response"
+        elif [ "${response##*__STATUS__}" != "200" ]; then
+          code="${response##*__STATUS__}"
+          [[ "$code" =~ ^[0-9]{3}$ ]] || code="unknown status"
+          echo "  ✗ GET $route → $code"
+        elif summary=$(printf '%s' "${response%__STATUS__*}" | "$NODE_BIN" --input-type=module -e '
+          import { probeSummary } from "./lib/controller.mjs";
+          let body = ""; process.stdin.setEncoding("utf8");
+          for await (const text of process.stdin) body += text;
+          try { console.log(probeSummary(process.argv[1], body)); }
+          catch (error) { console.log(error.message); process.exitCode = 1; }
+        ' "$route"); then
+          echo "  ✓ GET $route → 200 ($summary)"
+          continue
+        else
+          echo "  ✗ GET $route → 200 ($summary)"
+        fi
         errors=$((errors+1))
-      fi
-
-      local metrics_code
-      metrics_code=$(_curl -s -o /dev/null -w "%{http_code}" ${AUTH_HDR[@]+"${AUTH_HDR[@]}"} "${BASE_URL}/metrics" 2>/dev/null || true)
-      if [ "$metrics_code" = "200" ]; then
-        echo "  ✓ GET /metrics → 200 (Prometheus format)"
-      else
-        echo "  ✗ GET /metrics → ${metrics_code:-no response}"
-        errors=$((errors+1))
-      fi ;;
-    000)
+      done ;;
+    offline)
       echo "  - proxy not running (skipping runtime checks)" ;;
     *)
       echo "  ✗ GET /health → $health_code"
@@ -387,7 +407,16 @@ _start() {
     if [ -t 0 ]; then _setup; _load_env; _refresh_settings; fi
     [ -n "${ANTHROPIC_API_KEY_REAL:-}" ] || { echo "ERROR: ANTHROPIC_API_KEY_REAL not set (run: $0 setup)." >&2; exit 1; }
   fi
+  _preflight
   _stop
+  # A healthy reply from a pre-existing listener cannot establish readiness.
+  local probe=0
+  _curl -s -o /dev/null "$BASE_URL/health" || probe=$?
+  case "$probe" in
+    7) ;; # Connection refused
+    0) echo "Configured port already serves another process. Refusing to start." >&2; return 1 ;;
+    *) echo "Cannot check listener on port $PORT (curl $probe). Refusing to start." >&2; return 1 ;;
+  esac
   echo "Starting Option A proxy on :$PORT (cache $1) ..."
   local PL="$HOME/Library/LaunchAgents/com.llm-cache-proxy.plist" ready=0 pid=""
   if [ "$(uname -s)" = Linux ] && command -v systemctl >/dev/null 2>&1 && _owned_service "$HOME/.config/systemd/user/llm-cache-proxy.service"; then
@@ -416,46 +445,51 @@ _start() {
   [ "$ready" -eq 1 ] || { echo "proxy did not become ready — see $LOGFILE" >&2; _stop; return 1; }
   echo "Point Claude Code at it:"
   echo "  export ANTHROPIC_BASE_URL=$BASE_URL"
-  echo "  export ANTHROPIC_API_KEY=anything   # Option A ignores client key; uses .env real key"
+  if [ -n "${CACHE_AUTH_TOKEN:-}" ]; then
+    echo "  Use the configured CACHE_AUTH_TOKEN as the client API key or send it in x-cache-auth."
+  else
+    echo "  export ANTHROPIC_API_KEY=anything   # Option A ignores client key; uses .env real key"
+  fi
 }
 
 case "${1:-}" in
   help|-h|--help|'-?') _usage; exit 0 ;;
   on)      _start ON "0" ;;
   off)     _start OFF "1" ;;     # bypass: forwards everything, caches nothing
-  restart) _stop; _start ON "0" ;;
+  restart) _start ON "0" ;;
   validate) _validate ;;
   stop)
     _stop
     echo "stopped." ;;
   stats)
     # Prefer the live /stats endpoint (this-session + all-time); fall back to the metrics log.
-    live=$(_curl -s ${AUTH_HDR[@]+"${AUTH_HDR[@]}"} "$BASE_URL/stats" 2>/dev/null || true)
-    if [ -n "$live" ]; then
-      printf '%s' "$live" | node -e '
-        let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{
-          let j; try { j = JSON.parse(s); } catch { console.log(s); return; }
+    if live=$(_curl -s --fail ${AUTH_HDR[@]+"${AUTH_HDR[@]}"} "$BASE_URL/stats"); then
+      printf '%s' "$live" | "$NODE_BIN" --input-type=module -e '
+        import { probeSummary } from "./lib/controller.mjs";
+        let body = ""; process.stdin.setEncoding("utf8");
+        for await (const text of process.stdin) body += text;
+        try {
+          probeSummary("/stats", body);
+          const j = JSON.parse(body);
           const f = (o) => `calls ${o.calls}  hits ${o.hits}  coalesced ${o.coalesced}  misses ${o.misses}  errors ${o.errors}  hit_rate ${o.hit_rate_pct}%\n    tokens_saved ${o.tokens_saved}  usd_saved $${o.usd_saved}  usd_spent $${o.usd_spent}  savings ${o.savings_pct}%`;
+          const session = f(j.session);
           console.log(`cache: ${j.cache}   uptime: ${j.uptime_s}s`);
-          console.log(`-- this session --\n    ${f(j.session)}`);
+          console.log(`-- this session --\n    ${session}`);
           console.log(`-- all time (incl. restarts) --\n    ${f(j)}`);
-        });
-      ' && exit 0
+        } catch { console.error("Invalid /stats response"); process.exitCode = 1; }
+      '
+      exit 0
+    elif [ "$?" -ne 7 ]; then
+      echo "Could not read /stats. Check the proxy and CACHE_AUTH_TOKEN." >&2
+      exit 1
     fi
     [ -f "$METRICS" ] || { echo "no metrics yet ($METRICS); proxy not running"; exit 0; }
     echo "(proxy not running — all-time totals from the ledger; start it for live session stats)"
-    node -e '
-      const fs=require("fs");
-      const PR={haiku:[0.8e-6,4e-6],sonnet:[3e-6,15e-6],opus:[15e-6,75e-6]};
-      const price=m=>{m=(m||"").toLowerCase();for(const k in PR)if(m.includes(k))return PR[k];return [15e-6,75e-6];};
-      const L=fs.readFileSync(process.argv[1],"utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
-      const hit=L.filter(x=>x.event==="hit"), miss=L.filter(x=>x.event==="miss"), err=L.filter(x=>x.event==="error");
-      const calls=hit.length+miss.length;
-      const savedIn=hit.reduce((s,x)=>s+(x.in||0),0), savedOut=hit.reduce((s,x)=>s+(x.out||0),0);
-      const savedUsd=hit.reduce((s,x)=>{const[pi,po]=price(x.model);return s+(x.in||0)*pi+(x.out||0)*po;},0);
-      console.log(`calls ${calls}  hits ${hit.length}  hit_rate ${calls?(100*hit.length/calls).toFixed(1):0}%  errors ${err.length}`);
-      console.log(`tokens_saved ${savedIn+savedOut} (in ${savedIn}/out ${savedOut})  usd_saved(per-model) $${savedUsd.toFixed(4)}`);
-    ' "$METRICS" ;;
+    CACHE_LOG_LEVEL=silent CACHE_LOG_FILE=none "$NODE_BIN" "$PROXY" stats | "$NODE_BIN" -e '
+      const s = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      console.log(`calls ${s.calls}  hits ${s.hits}  hit_rate ${s.hit_rate_pct.toFixed(1)}%  errors ${s.errors}`);
+      console.log(`tokens_saved ${s.tokens_saved} (in ${s.tokens_saved_in}/out ${s.tokens_saved_out})  usd_saved(per-model) $${s.usd_saved.toFixed(4)}`);
+    ' ;;
   status)
     # Live operational snapshot: running? on/off? accepting calls? last call? errors/logs this run.
     echo "== llm-cache-proxy status (:$PORT) =="
@@ -542,6 +576,8 @@ case "${1:-}" in
     # Foreground exec for a service manager (systemd/launchd ExecStart).
     [ -n "${ANTHROPIC_API_KEY_REAL:-}" ] || { echo "ANTHROPIC_API_KEY_REAL not set (run: $0 setup)." >&2; exit 1; }
     [ "$#" -lt 2 ] || export CACHE_OFF="$2"
+    _preflight
+    _guard_pidfile run
     echo "$$" > "$PIDFILE"
     exec "$NODE_BIN" "$PROXY" ;;
   '') _usage; exit 1 ;;                              # no command

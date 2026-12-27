@@ -10,7 +10,8 @@
 // Run:  node test-fidelity.mjs              (uses cheap haiku; ~6 real calls)
 //       node test-fidelity.mjs --model claude-sonnet-4-6
 import http from 'node:http';
-import { readControllerConfig } from './lib/controller.mjs';
+import { inspectResponse } from './lib/proxy-validation.mjs';
+import { readControllerConfig, requestLocal, probeSummary } from './lib/controller.mjs';
 
 const CONFIG = readControllerConfig();
 const PORT = CONFIG.port;
@@ -35,41 +36,46 @@ function post(body) {
   });
 }
 
-// cheap reachability probe: GET /health never calls upstream (vs a real POST that burns a live call)
-function get(path) {
-  return new Promise((resolve, reject) => {
-    const req = http.request({ host: CONFIG.requestHost, port: PORT, path, method: 'GET' },
-      (r) => { r.on('error', reject); r.resume(); r.on('end', () => resolve(r.statusCode)); });
-    const timer = setTimeout(() => req.destroy(new Error('health probe deadline exceeded')), CONFIG.timeout);
-    req.once('close', () => clearTimeout(timer));
-    req.on('error', reject); req.end();
-  });
+// Verify the selected proxy and cache mode before sending any billable POST.
+async function preflight() {
+  for (const route of ['/health', '/stats']) {
+    const { status, body } = await requestLocal(route, CONFIG);
+    if (status !== 200) throw new Error(route + ' returned HTTP ' + status);
+    if (route === '/stats') {
+      probeSummary(route, body);
+      if (JSON.parse(body).cache !== 'on') throw new Error('Cannot verify replay in bypass mode');
+    }
+  }
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Returns the scenario's buffered log lines so independent scenarios can run concurrently and
-// still print as ordered, grouped blocks. Behaviour-identical: warm call is served from cache via
-// the disk-HIT path, or the inflight-coalesce path until the disk write commits (proxy-a.mjs:141,160-180)
-// — so it can never MISS regardless of the settle window or concurrent disk/CPU contention.
+// Buffer output per scenario. Do not repeat a failed request as a warm run.
 async function coldWarm(name, body, checks) {
   const lines = [`\n# ${name}`];
   const ok = makeOk(lines);
   const a = await post(body);
+  if (a.status !== 200 || a.xcache !== 'MISS') {
+    throw new Error(name + ': expected a cold MISS, got HTTP ' + a.status + ' (' + a.xcache + ')');
+  }
+  const text = a.buf.toString('utf8');
+  const events = [];
+  const result = inspectResponse(text, body.stream, (event, data) => events.push({ event, data }));
+  if (!result.complete) throw new Error(name + ': incomplete cold result');
+  const failures = fail;
+  checks(body.stream ? events : result.parsed, ok);
+  if (fail !== failures) throw new Error(lines.join('\n'));
   await sleep(150);                                 // let the cold call's disk write + inflight cleanup settle
   const b = await post(body);                       // identical -> must be served from cache, no upstream
   ok(a.status === 200, `cold status 200 (got ${a.status})`);
   ok(a.xcache === 'MISS', `cold is a MISS (got ${a.xcache})`);
-  ok(b.xcache === 'HIT' || b.xcache === 'HIT-COALESCED', `warm served from cache, no upstream (got ${b.xcache})`);
+  ok(b.status === 200 && (b.xcache === 'HIT' || b.xcache === 'HIT-COALESCED'), `warm 200 served from cache (got HTTP ${b.status}, ${b.xcache})`);
   ok(a.buf.equals(b.buf), `replay is BYTE-IDENTICAL (${a.buf.length} vs ${b.buf.length} bytes)`);
-  checks(a.buf.toString('utf8'), ok);
   return lines;
 }
 
 async function main() {
-  // 0. proxy reachable? cheap GET /health — no upstream call burned (vs a wasted live POST)
-  await get('/health')
-    .catch((e) => { console.error('proxy not reachable on :' + PORT + ' — start it with ./cachectl-a.sh on'); throw e; });
+  await preflight();
 
   // 1–3 are independent (distinct cache keys) -> run concurrently; real-call latency dominates, so
   // overlapping them collapses ~3x scenario latency into ~1x. Logs are buffered per scenario and
@@ -79,18 +85,17 @@ async function main() {
     coldWarm('1. streaming SSE', {
       model: MODEL, max_tokens: 64, stream: true,
       messages: [{ role: 'user', content: `Count from 1 to 5. nonce=${NONCE}` }],
-    }, (t, ok) => {
-      ok(t.includes('event: message_start'), 'SSE has message_start');
-      ok(t.includes('content_block_delta'), 'SSE has content_block_delta');
-      ok(t.includes('message_stop'), 'SSE has message_stop (complete stream)');
+    }, (events, ok) => {
+      ok(events.some(e => e.event === 'message_start'), 'SSE has message_start');
+      ok(events.some(e => e.event === 'content_block_delta' && e.data.delta?.type === 'text_delta'), 'SSE has a text delta');
+      ok(events.at(-1)?.event === 'message_stop', 'SSE ends with message_stop');
     }),
 
     // 2. tool_use (non-streaming JSON)
     coldWarm('2. tool_use (JSON)', {
       model: MODEL, max_tokens: 256, tools: TOOLS, tool_choice: { type: 'any' },
       messages: [{ role: 'user', content: `What is the weather in Paris? nonce=${NONCE}` }],
-    }, (t, ok) => {
-      let j = {}; try { j = JSON.parse(t); } catch {}
+    }, (j, ok) => {
       ok(j.stop_reason === 'tool_use', `stop_reason is tool_use (got ${j.stop_reason})`);
       ok(Array.isArray(j.content) && j.content.some((b) => b.type === 'tool_use'), 'response has a tool_use content block');
     }),
@@ -99,13 +104,14 @@ async function main() {
     coldWarm('3. streaming + tool_use', {
       model: MODEL, max_tokens: 256, stream: true, tools: TOOLS, tool_choice: { type: 'any' },
       messages: [{ role: 'user', content: `Weather in Tokyo? nonce=${NONCE}` }],
-    }, (t, ok) => {
-      ok(t.includes('"type":"tool_use"'), 'SSE contains a tool_use content block');
-      ok(t.includes('input_json_delta'), 'SSE streams tool input via input_json_delta');
-      ok(t.includes('message_stop'), 'SSE has message_stop (complete stream)');
+    }, (events, ok) => {
+      ok(events.some(e => e.event === 'content_block_start' && e.data.content_block?.type === 'tool_use'), 'SSE contains a tool_use content block');
+      ok(events.some(e => e.event === 'content_block_delta' && e.data.delta?.type === 'input_json_delta'), 'SSE streams tool input via input_json_delta');
+      ok(events.at(-1)?.event === 'message_stop', 'SSE ends with message_stop');
     }),
   ]);
   blocks.forEach((b) => console.log(b.join('\n')));
+  if (fail) throw new Error('Replay checks failed, skipping the concurrency burst');
 
   // 4. coalescing: a burst of identical calls -> exactly ONE upstream MISS. Kept sequential after
   // 1–3 so its single-MISS assertion reasons over its own key with no cross-scenario traffic.
@@ -118,7 +124,8 @@ async function main() {
   const served = results.filter((r) => r.xcache === 'HIT' || r.xcache === 'HIT-COALESCED').length;
   ok(misses === 1, `exactly 1 upstream call for ${N} identical concurrent requests (got ${misses} MISS)`);
   ok(served === N - 1, `${N - 1} requests coalesced/served from cache (got ${served})`);
-  ok(results.every((r) => r.buf.equals(results[0].buf)), 'all burst responses byte-identical');
+  ok(results.every((r) => r.status === 200 && r.buf.equals(results[0].buf)) &&
+    inspectResponse(results[0].buf.toString('utf8')).complete, 'all burst responses successful and byte-identical');
   console.log(lines4.join('\n'));
 
   console.log(`\n==== ${fail === 0 ? 'ALL PASS' : 'FAILURES'} : ${pass} passed, ${fail} failed ====`);

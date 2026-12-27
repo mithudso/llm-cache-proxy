@@ -10,7 +10,7 @@ const seedMetrics = [
   'not-json',              // malformed -> caught and skipped
   '{"event":"miss","model":"claude-opus","in":3,"out":2}',
   '{"event":"miss","model":"claude-opus"}',   // no in/out -> exercises the `|| 0` default
-  '{"event":"error"}',
+  '{"event":"error","coalesced":true}',
   '{"event":"other"}',     // unknown event -> ignored
 ].join('\n') + '\n';
 
@@ -23,6 +23,7 @@ test('seed() replays prior metrics into the counters', async () => {
   assert.equal(s.hits, 2);
   assert.equal(s.misses, 2);
   assert.equal(s.errors, 1);
+  assert.equal(s.coalesced, 1);
   assert.equal(s.calls, 5);
   assert.ok(s.tokens_saved >= 1500000);
   assert.ok(s.usd_saved > 0);   // large seeded tokens -> non-zero after rounding

@@ -1,5 +1,5 @@
 {
-  "totalRoutes": 5,
+  "totalRoutes": 6,
   "routes": [
     {
       "method": "GET",
@@ -20,6 +20,11 @@
       "method": "GET",
       "path": "/monitor",
       "description": "Live SSE events"
+    },
+    {
+      "method": "POST",
+      "path": "/messages",
+      "description": "Agent alias sharing the /v1/messages upstream and cache"
     },
     {
       "method": "POST",

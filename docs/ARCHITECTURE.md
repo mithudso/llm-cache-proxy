@@ -37,23 +37,34 @@ reads the same store. The benchmark uses Python's standard library.
 The legacy default key is `sha256(model + "\\n" + raw body)` when the default path
 has no additional API context. Header/query context produces a separate namespace.
 `node proxy-a.mjs key <model> <body>` computes the legacy default key only.
-Normalization substitutes selected string fields, plus text blocks with `text_blocks`. Suffix mode also drops earlier
-messages; both deliberately weaken semantic identity and remain opt-in.
+Exact hits skip normalization. Only a real text substitution creates a normalized
+alias. A suffix alias requires a history longer than the configured window. Each
+alias tier has its own key prefix, so a shortened history cannot replace a new
+exact entry. Both modes remain opt-in. See [upgrade notes](INSTALLATION.md#upgrade-and-uninstall)
+for entries written before 2.0.11.
 
-A stream requires a terminal SSE event frame rather than a substring in response
-text. A truncated or oversized response cannot be a reusable hit. Oversized bodies
-continue streaming to the primary client; waiters can fall back to their own fetch.
-The primary client's abort cancels its upstream request; waiters can then retry
-through their own fetch path. No blanket automatic paid retry policy is introduced.
+The proxy checks JSON results and SSE data frames before publishing a response.
+A stream must finish with a complete `message_stop` frame carrying JSON data.
+Comments can follow it. An error event, invalid payload or later data prevents replay.
+For gzip, deflate and Brotli, the proxy validates a bounded decoded copy and keeps
+the original bytes for replay. It skips caching when validation cannot finish.
+
+If the primary client leaves, the upstream stays open while another caller needs it.
+Once the last client leaves, the proxy cancels the unfinished request. Waiters share
+an error response without a new call. For an oversized wire response, the primary
+client receives the stream and each waiting client may need a separate upstream call.
 
 ## Storage and deployment
 
-`~/.llm-cache-a/entries/<key>.bin` holds raw bytes; `.json` holds timestamp, content
-type, optional content encoding, model, usage and, for new entries, body hash. Temporary files and rename prevent
-partial individual-file publication; a digest rejects mismatched pairs. A mismatch
-can cause a safe miss during concurrent alias writes. Legacy pairs remain readable.
-New directories/files use restrictive permissions. Existing historical files are
-not recursively rewritten. TTL checks reads; LRU uses payload mtime and entry count.
+`~/.llm-cache-a/entries/<key>.bin` holds raw bytes. The matching `.json` records
+timestamp, content type, optional content encoding, model, usage and, for new
+entries, a body hash. Each file is published by rename. If concurrent alias
+writes leave a mismatched pair, the digest check forces a miss. Legacy pairs
+remain readable. Restrictive permissions apply to new files and directories.
+
+The proxy checks TTL on read. Eviction uses payload mtime and entry count.
+Only one eviction scan runs at a time. A store during a scan queues a recount
+so the new entry counts toward the limit.
 
 The proxy listens on `127.0.0.1:4000` by default. It does not bind dual-stack by
 default. A non-loopback host requires a shared token, and the listening socket is

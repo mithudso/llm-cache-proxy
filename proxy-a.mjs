@@ -18,9 +18,11 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { promisify } from 'node:util';
+import { gunzip, inflate, brotliDecompress } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { limits } from './lib/proxy-config.mjs';
-import { validatePrices, validateNormalization } from './lib/proxy-validation.mjs';
+import { validatePrices, validateNormalization, inspectResponse } from './lib/proxy-validation.mjs';
 
 const PORT = limits.port;
 // Bind address. Loopback by default (the proxy spends the real key for ANY client,
@@ -47,7 +49,17 @@ const METRICS = path.join(DIR, 'metrics.jsonl');
 const LOG_LEVELS = { silent: 0, error: 1, info: 2, debug: 3 };
 const LOG_LEVEL = LOG_LEVELS[process.env.CACHE_LOG_LEVEL] ?? (QUIET ? 0 : 2);
 // Default log file (in addition to stdout). Set CACHE_LOG_FILE=none to disable, or a path to override.
-const LOG_FILE = process.env.CACHE_LOG_FILE === 'none' ? '' : (process.env.CACHE_LOG_FILE || path.join(DIR, 'proxy.log'));
+let LOG_FILE = process.env.CACHE_LOG_FILE === 'none' ? '' : (process.env.CACHE_LOG_FILE || path.join(DIR, 'proxy.log'));
+// Controllers and service managers can already redirect stdout to this file.
+if (LOG_FILE) {
+  try {
+    const output = fs.fstatSync(1);
+    if (output.isFile()) {
+      const sink = fs.statSync(LOG_FILE);
+      if (output.dev === sink.dev && output.ino === sink.ino) LOG_FILE = '';
+    }
+  } catch { /* a new file sink will be created by the first append */ }
+}
 fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
 fs.mkdirSync(ENTRIES, { recursive: true, mode: 0o700 });
 
@@ -75,19 +87,35 @@ try {
 
 // With text_blocks, patterns also reach `type: "text"` blocks, which is how agent
 // clients send system and user text. Tool, thinking and media blocks never change.
-function normalizeText(value, patterns) {
-  const strip = (text) => patterns.reduce((out, re) => out.replace(re, '<NORM>'), text);
-  if (typeof value === 'string') return strip(value);
-  if (!NORM_PATTERNS.text_blocks || !Array.isArray(value)) return value;
-  return value.map((block) => block?.type === 'text' && typeof block.text === 'string' ? { ...block, text: strip(block.text) } : block);
-}
-// Returns a shallow-cloned parsed body with dynamic fields stripped per NORM_PATTERNS.
-function normalizeBody(parsed) {
+// Create aliases only for actual substitutions or shortened histories. A
+// formatting difference or a failed JSON parse must never create an alias.
+function aliasKeysFor(req, model, parsed) {
+  let changed = false;
+  function normalizeText(value, patterns) {
+    if (!patterns.length) return value;
+    const strip = text => {
+      const result = patterns.reduce((out, re) => out.replace(re, '<NORM>'), text);
+      if (result !== text) changed = true;
+      return result;
+    };
+    if (typeof value === 'string') return strip(value);
+    if (!NORM_PATTERNS.text_blocks || !Array.isArray(value)) return value;
+    return value.map(block => block?.type === 'text' && typeof block.text === 'string'
+      ? { ...block, text: strip(block.text) } : block);
+  }
   const out = { ...parsed };
   if (out.system !== undefined) out.system = normalizeText(out.system, NORM_PATTERNS.systemRe);
-  if (Array.isArray(out.messages))
-    out.messages = out.messages.map((msg) => msg.content === undefined ? msg : { ...msg, content: normalizeText(msg.content, NORM_PATTERNS.messageRe) });
-  return out;
+  if (out.messages && NORM_PATTERNS.messageRe.length) {
+    out.messages = out.messages.map(msg => msg.content === undefined ? msg :
+      { ...msg, content: normalizeText(msg.content, NORM_PATTERNS.messageRe) });
+  }
+  const aliases = [];
+  if (changed) aliases.push([cacheKey(req, model, JSON.stringify(out), 'norm'), 'HIT-NORM']);
+  if (NORM_PATTERNS.suffix_only && out.messages?.length > NORM_PATTERNS.suffix_turns) {
+    out.messages = out.messages.slice(-NORM_PATTERNS.suffix_turns);
+    aliases.push([cacheKey(req, model, JSON.stringify(out), 'suffix'), 'HIT-SUFFIX']);
+  }
+  return aliases;
 }
 
 // ---- counters (seeded from the metrics log so /stats survives restarts) ----
@@ -110,7 +138,7 @@ function seed() {
           [r.in, r.out].some(value => value !== undefined && (!Number.isSafeInteger(value) || value < 0))) continue;
       if (r.event === 'hit') { applyHit(r.model, r.in || 0, r.out || 0); if (r.coalesced) c.coalesced++; }
       else if (r.event === 'miss') applyMiss(r.model, r.in || 0, r.out || 0);
-      else if (r.event === 'error') { c.calls++; c.errors++; }
+      else if (r.event === 'error') { c.calls++; c.errors++; if (r.coalesced) c.coalesced++; }
     }
   } catch {}
 }
@@ -140,53 +168,68 @@ const safe = (res, fn) => {
   /* node:coverage enable */
 };
 
-function usageFrom(text) {
-  let i = 0, o = 0;
-  const im = text.match(/"input_tokens"\s*:\s*(\d+)/); if (im) i = +im[1];
-  const om = [...text.matchAll(/"output_tokens"\s*:\s*(\d+)/g)]; if (om.length) o = +om[om.length - 1][1];
-  return { input_tokens: i, output_tokens: o };
+// Validate a bounded decoded copy. Only the original wire bytes are replayed.
+const decoders = new Map([
+  ['gzip', promisify(gunzip)], ['deflate', promisify(inflate)], ['br', promisify(brotliDecompress)],
+]);
+async function responseText(buf, encoding) {
+  const name = encoding?.trim().toLowerCase();
+  if (!name || name === 'identity') return buf.toString('utf8');
+  const decode = decoders.get(name);
+  if (!decode) return '';
+  try {
+    const decoded = await decode(buf, { maxOutputLength: limits.maxResponseBytes });
+    return decoded.toString('utf8');
+  } catch { return ''; }
 }
 
-function hasTerminalEvent(text) {
-  const frames = text.split(/\r?\n\r?\n/);
-  // An unterminated frame after message_stop is still an incomplete stream.
-  if (frames.pop().trim()) return false;
-  let lastEvent = '';
-  for (const frame of frames) {
-    const match = frame.match(/(?:^|\r?\n)event:[ \t]*([^\r\n]*)/);
-    if (match) lastEvent = match[1].trim();
+function usageFrom(text) {
+  return inspectResponse(text, /(?:^|\n)event:/.test(text)).usage;
+}
+
+// Oversized responses are forwarded without buffering a full document. Retain
+// only a bounded window for best-effort estimates when the replay cap is crossed.
+function estimateUsage(usage, tail) {
+  for (const match of tail.matchAll(/"(input_tokens|output_tokens)"\s*:\s*(\d+)(?=\s*[,}])/g)) {
+    const value = Number(match[2]);
+    if (Number.isSafeInteger(value)) usage[match[1]] = value;
   }
-  return lastEvent === 'message_stop';
 }
 
 // ---- throttled, async LRU prune (entry count tracked in memory) ----
-let entryCount = null, pruning = false;
-async function maybePrune() {
-  try {
-    if (entryCount === null) entryCount = (await fsp.readdir(ENTRIES)).filter(f => f.endsWith('.bin')).length;
+let entryCount = null, pruning = false, prunePending = false;
+async function maybePrune(added) {
+  // A store during a scan invalidates its snapshot. Queue a recount instead
+  // of spawning concurrent directory walks or losing that store's increment.
+  if (pruning) { prunePending = true; return; }
+  if (entryCount !== null) {
+    entryCount += added;
     if (entryCount <= MAX_ENTRIES) return;
-    /* node:coverage disable */ /* reentrancy guard: a prune is already in flight (timing-racy to hit) */
-    if (pruning) return;
-    /* node:coverage enable */
-    pruning = true;
-    const files = (await fsp.readdir(ENTRIES)).filter(f => f.endsWith('.bin'));
-    const ranked = [];
-    for (const f of files) {
-      try { ranked.push({ f, t: (await fsp.stat(path.join(ENTRIES, f))).mtimeMs }); }
-      /* node:coverage disable */
-      catch { /* entry vanished mid-prune */ }
-      /* node:coverage enable */
-    }
-    ranked.sort((a, b) => a.t - b.t);
-    const excess = Math.max(0, ranked.length - MAX_ENTRIES);
-    for (const { f } of ranked.slice(0, excess)) {
-      await fsp.rm(path.join(ENTRIES, f), { force: true }).catch(noop);
-      await fsp.rm(path.join(ENTRIES, f.replace(/\.bin$/, '.json')), { force: true }).catch(noop);
-    }
-    // Invalidations and overwrites can make the estimate stale. Count actual files.
-    entryCount = (await fsp.readdir(ENTRIES)).filter(f => f.endsWith('.bin')).length;
-  /* node:coverage disable */ /* defensive: prune failures must never throw */
-  } catch {} /* node:coverage enable */ finally { pruning = false; }
+  }
+  pruning = true;
+  try {
+    do {
+      prunePending = false;
+      const files = (await fsp.readdir(ENTRIES)).filter(f => /^[0-9a-f]{64}\.bin$/.test(f));
+      entryCount = files.length;
+      if (entryCount <= MAX_ENTRIES) continue;
+      const ranked = [];
+      for (const f of files) {
+        try { ranked.push({ f, t: (await fsp.stat(path.join(ENTRIES, f))).mtimeMs }); }
+        catch (error) { if (error.code !== 'ENOENT') throw error; }
+      }
+      ranked.sort((a, b) => a.t - b.t);
+      const excess = Math.max(0, ranked.length - MAX_ENTRIES);
+      for (const { f } of ranked.slice(0, excess)) {
+        await fsp.rm(path.join(ENTRIES, f), { force: true });
+        await fsp.rm(path.join(ENTRIES, f.replace(/\.bin$/, '.json')), { force: true });
+      }
+      entryCount = ranked.length - excess;
+    } while (prunePending);
+  } catch {
+    entryCount = null;
+    log('CACHE_PRUNE_FAILED will recount on next store', LOG_LEVELS.error);
+  } finally { pruning = false; }
 }
 
 // Load a cached entry if its meta exists and is within TTL; touch it for LRU. Null = miss/expired.
@@ -229,7 +272,7 @@ function serveHit(res, m, buf, label, seq) {
   log(`${label.padEnd(13)} ${m.model || '?'}  +${inT + outT}tok $${d.toFixed(5)}  | saved $${c.savedUsd.toFixed(4)} / ${c.savedIn + c.savedOut}tok  hit-rate ${hitRate().toFixed(1)}%`);
   /* node:coverage disable */ /* best-effort snippet for monitor display; null-chain branches not worth testing */
   let monExtra = {};
-  if ((m.contentType || '').includes('application/json')) {
+  if (monitors.size && !m.contentEncoding && (m.contentType || '').includes('application/json')) {
     try { const snip = JSON.parse(buf.toString('utf8')).content?.[0]?.text?.slice(0, 80); if (snip != null) monExtra = { snippet: snip }; } catch {}
   }
   /* node:coverage enable */
@@ -240,10 +283,12 @@ const inflight = new Map();   // key -> { promise, waiters, abortWhenUnused }
 
 // Legacy body-only keys remain valid for the default route without API headers.
 // Other HTTP representations get a separate namespace at every cache tier.
-function cacheKey(req, model, body) {
+function cacheKey(req, model, body, tier = '') {
   const headers = Object.fromEntries(Object.entries(req.headers).filter(([name]) => name.startsWith('anthropic-') || ['content-encoding', 'accept'].includes(name) || (name === 'content-type' && req.headers[name] !== 'application/json')).sort(([a], [b]) => a.localeCompare(b)));
   const context = req.url !== '/v1/messages' || Object.keys(headers).length ? JSON.stringify({ url: req.url, headers }) + '\n' : '';
-  return crypto.createHash('sha256').update(context + model + '\n').update(body).digest('hex');
+  // A NUL prefix cannot start an exact key's model or its JSON context.
+  const prefix = tier ? '\0' + tier + '\0' : '';
+  return crypto.createHash('sha256').update(prefix + context + model + '\n').update(body).digest('hex');
 }
 
 // Publishing the body and metadata by rename keeps partial files invisible. A
@@ -290,30 +335,15 @@ async function handle(req, res, body) {
   const bypass = CACHE_OFF || req.headers['x-cache-bypass'] === '1';
   log(`DEBUG ${model || '?'} key=${key.slice(0, 12)} stream=${wantsStream}${bypass ? ' bypass' : ''}`, LOG_LEVELS.debug);
 
-  // Pre-compute alias keys (normalize + suffix) so MISS writes under them too.
-  let normKey = null, sufKey = null;
-  const aliasKeys = [];
-  if (!bypass && NORM_PATTERNS) {
-    const normed = normalizeBody(parsed);
-    const normBuf = Buffer.from(JSON.stringify(normed));
-    const nk = cacheKey(req, model, normBuf);
-    if (nk !== key) { normKey = nk; aliasKeys.push(nk); }
-    if (NORM_PATTERNS.suffix_only) {
-      const sufMsgs = (normed.messages || []).slice(-NORM_PATTERNS.suffix_turns);
-      const sufBuf = Buffer.from(JSON.stringify({ ...normed, messages: sufMsgs }));
-      const sk = cacheKey(req, model, sufBuf);
-      if (sk !== key && sk !== nk) { sufKey = sk; aliasKeys.push(sk); }
-    }
-  }
-
-  // 1) disk cache hit (exact → normalized → suffix)
+  // 1) Avoid normalizing and hashing a second copy of every exact hit.
+  let aliases = [];
   if (!bypass) {
-    try { const h = await readHit(file, meta); if (h) { serveHit(res, h.m, h.buf, 'HIT', seq); return; } } catch {}
-    if (normKey) {
-      try { const h = await readHit(path.join(ENTRIES, normKey + '.bin'), path.join(ENTRIES, normKey + '.json')); if (h) { serveHit(res, h.m, h.buf, 'HIT-NORM', seq); return; } } catch {}
-    }
-    if (sufKey) {
-      try { const h = await readHit(path.join(ENTRIES, sufKey + '.bin'), path.join(ENTRIES, sufKey + '.json')); if (h) { serveHit(res, h.m, h.buf, 'HIT-SUFFIX', seq); return; } } catch {}
+    const exact = await readHit(file, meta).catch(() => null);
+    if (exact) { serveHit(res, exact.m, exact.buf, 'HIT', seq); return; }
+    if (NORM_PATTERNS) aliases = aliasKeysFor(req, model, parsed);
+    for (const [alias, label] of aliases) {
+      const hit = await readHit(path.join(ENTRIES, alias + '.bin'), path.join(ENTRIES, alias + '.json')).catch(() => null);
+      if (hit) { serveHit(res, hit.m, hit.buf, label, seq); return; }
     }
   }
 
@@ -330,7 +360,18 @@ async function handle(req, res, body) {
       if (res.destroyed || res.writableEnded) return;
       if (r && r.complete) { serveHit(res, { contentType: r.contentType, contentEncoding: r.contentEncoding, model: r.model, usage: r.usage }, r.buf, 'HIT-COALESCED', seq); return; }
       // first fetch was non-200/errored: replay its status+body so the waiter sees the same result
-      if (r) { safe(res, () => { res.writeHead(r.status, { ...r.headers, 'content-type': r.contentType, 'x-cache': 'MISS-COALESCED' }); res.end(r.buf); }); broadcast({ seq, type: 'MISS-COALESCED', from_cache: false, model: r.model, status: r.status }); return; }
+      if (r) {
+        safe(res, () => {
+          res.writeHead(r.status, { ...r.headers, 'content-type': r.contentType, 'x-cache': 'MISS-COALESCED' });
+          res.end(r.buf);
+        });
+        // Count the waiter without billing the same upstream attempt twice.
+        c.calls++; c.coalesced++; c.errors++;
+        metric({ event: 'error', model, status: r.status, err: 'MISS_COALESCED', coalesced: true });
+        log(`MISS-COALESCED ${model || '?'}  ${r.status}`);
+        broadcast({ seq, type: 'MISS-COALESCED', from_cache: false, model, status: r.status });
+        return;
+      }
     } catch {} finally { release(); res.removeListener('close', release); }
     // fall through to own fetch if the shared one rejected
   }
@@ -338,7 +379,7 @@ async function handle(req, res, body) {
   // 3) MISS — fetch upstream, stream live to THIS client, share the result via inflight
   if (res.destroyed || res.writableEnded) return;
   const entry = { waiters: 0, promise: null, abortWhenUnused: noop };
-  const p = fetchUpstream(req, res, body, model, wantsStream, file, meta, bypass, seq, aliasKeys, entry);
+  const p = fetchUpstream(req, res, body, model, wantsStream, file, meta, bypass, seq, aliases.map(([alias]) => alias), entry);
   entry.promise = p;
   if (!bypass) { inflight.set(key, entry); p.finally(() => { if (inflight.get(key) === entry) inflight.delete(key); }); }
   await p.catch(noop);
@@ -407,12 +448,20 @@ function fetchUpstream(req, res, body, model, wantsStream, file, meta, bypass, s
           // Idle timeout: long agent turns stay open while the upstream keeps sending.
           if (!settled) deadline.refresh();
           bytes += ch.length;
-          if (retained && bytes <= limits.maxResponseBytes) parts.push(ch);
-          else { retained = false; parts = []; }
-          usageTail = (usageTail + ch.toString('utf8')).slice(-8192);
-          const found = usageFrom(usageTail);
-          if (found.input_tokens) usage.input_tokens = found.input_tokens;
-          if (found.output_tokens) usage.output_tokens = found.output_tokens;
+          if (retained && bytes <= limits.maxResponseBytes) {
+            parts.push(ch);
+          } else {
+            if (retained) {
+              retained = false;
+              for (const part of parts) {
+                usageTail = (usageTail + part.toString('utf8')).slice(-8192);
+                estimateUsage(usage, usageTail);
+              }
+              parts = [];
+            }
+            usageTail = (usageTail + ch.toString('utf8')).slice(-8192);
+            estimateUsage(usage, usageTail);
+          }
           safe(res, () => {
             if (!res.write(ch)) {
               ur.pause();
@@ -426,13 +475,18 @@ function fetchUpstream(req, res, body, model, wantsStream, file, meta, bypass, s
           safe(res, () => res.end());
           (async () => {
             const buf = retained ? Buffer.concat(parts) : null;
-            const text = buf?.toString('utf8') || '';
-            if (retained) usage = usageFrom(text);
             const contentType = ur.headers['content-type'] || 'application/json';
             const contentEncoding = ur.headers['content-encoding'];
-            // A terminal SSE event must occupy its own event field and finish a frame.
-            const streaming = wantsStream || contentType.includes('text/event-stream');
-            const complete = retained && ur.statusCode === 200 && (!streaming || hasTerminalEvent(text));
+            const mediaType = contentType.split(';')[0].trim().toLowerCase();
+            const streaming = wantsStream || mediaType === 'text/event-stream';
+            let complete = false;
+            let parsed;
+            if (retained && (mediaType === 'text/event-stream' || mediaType === 'application/json')) {
+              const info = inspectResponse(await responseText(buf, contentEncoding), streaming);
+              usage = info.usage;
+              parsed = info.parsed;
+              complete = ur.statusCode === 200 && info.complete;
+            }
             let stored = false;
             if (complete && !bypass) {
               try {
@@ -440,18 +494,15 @@ function fetchUpstream(req, res, body, model, wantsStream, file, meta, bypass, s
                 await writeEntry(file, meta, buf, metaJson);
                 for (const ak of aliasKeys) await writeEntry(path.join(ENTRIES, ak + '.bin'), path.join(ENTRIES, ak + '.json'), buf, metaJson);
                 stored = true;
-                if (entryCount !== null) entryCount += 1 + aliasKeys.length;
-                maybePrune();
+                maybePrune(1 + aliasKeys.length);
               } catch { log('CACHE_WRITE_FAILED response forwarded without caching', LOG_LEVELS.error); }
             }
             applyMiss(model, usage.input_tokens, usage.output_tokens);
             const d = usd(model, usage.input_tokens, usage.output_tokens);
             metric({ event: 'miss', model, status: ur.statusCode, bytes, in: usage.input_tokens, out: usage.output_tokens, usd: d, cached: stored });
             log(`MISS          ${model || '?'}  ${ur.statusCode}  ${usage.input_tokens + usage.output_tokens}tok $${d.toFixed(5)}  ${Date.now() - t0}ms${stored ? ' [cached]' : ''}  | spend $${c.spentUsd.toFixed(4)}`);
-            let monExtra = {};
-            if (!wantsStream && ur.statusCode === 200 && retained) {
-              try { const snip = JSON.parse(text).content?.[0]?.text?.slice(0, 80); if (snip != null) monExtra = { snippet: snip }; } catch {}
-            }
+            const snippet = monitors.size && complete && parsed?.content?.[0]?.text;
+            const monExtra = typeof snippet === 'string' ? { snippet: snippet.slice(0, 80) } : {};
             broadcast({ seq, type: 'MISS', from_cache: false, stored, model, status: ur.statusCode, in: usage.input_tokens, out: usage.output_tokens, usd: d, ms: Date.now() - t0, ...monExtra });
             settled = true;
             // Oversized responses still stream intact. Waiters fetch separately because
@@ -509,8 +560,11 @@ const hasToken = (headers) => headers['x-cache-auth'] === AUTH || headers['x-api
 
 function requestHandler(req, res) {
   // Clients that append only /messages to their base URL share the canonical route and cache.
-  if (req.method === 'POST' && /^\/messages(?:\?|$)/.test(req.url)) req.url = '/v1' + req.url;
-  const pathname = req.url.split('?')[0];
+  let pathname = req.url.split('?', 1)[0];
+  if (req.method === 'POST' && pathname === '/messages') {
+    req.url = '/v1' + req.url;
+    pathname = '/v1/messages';
+  }
   // /health is always open (liveness/systemd probes); everything else needs the token when one is set.
   if (req.method === 'GET' && pathname === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"status":"ok"}'); return; }
   if (AUTH && !hasToken(req.headers)) { res.writeHead(401, { 'content-type': 'application/json' }); res.end('{"error":{"type":"unauthorized","message":"missing or invalid x-cache-auth or API key token"}}'); return; }
@@ -567,7 +621,7 @@ function start(port = PORT, host = HOST) {
   sessionBase = snapshot();   // freeze the all-time baseline; everything after this counts as "this session"
   const server = createServer();
   server.listen(port, host, () =>
-    log(`option-a cache proxy: http://${host}:${port}  (cache ${CACHE_OFF ? 'OFF' : 'ON'}, ttl ${TTL_MS / 1000}s, max ${MAX_ENTRIES}, auth ${AUTH ? 'ON' : 'off'})\n` +
+    log(`option-a cache proxy: http://${host.includes(':') ? '[' + host + ']' : host}:${server.address().port}  (cache ${CACHE_OFF ? 'OFF' : 'ON'}, ttl ${TTL_MS / 1000}s, max ${MAX_ENTRIES}, auth ${AUTH ? 'ON' : 'off'})\n` +
         `  monitor: GET /stats · GET /metrics · seeded ${c.calls} prior calls, $${c.savedUsd.toFixed(4)} saved · coalescing+async-io on`));
   return server;
 }

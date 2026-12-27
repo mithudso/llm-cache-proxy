@@ -1,0 +1,22 @@
+{
+  "generator": "scripts/generate-doc-indexes.mjs",
+  "tokenEstimate": "ceil(Unicode code points / 4)",
+  "files": {
+    "llms.txt": {
+      "bytes": 2369,
+      "estimatedTokens": 593
+    },
+    "llms-small.txt": {
+      "bytes": 7428,
+      "estimatedTokens": 1857
+    },
+    "llms-full.txt": {
+      "bytes": 36037,
+      "estimatedTokens": 9009
+    },
+    "llms-facts.txt": {
+      "bytes": 2900,
+      "estimatedTokens": 711
+    }
+  }
+}

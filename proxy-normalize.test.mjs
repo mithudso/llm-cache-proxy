@@ -130,3 +130,24 @@ test('HIT-NORM increments hits in /stats', async () => {
   const s1 = JSON.parse((await get(P.port, '/stats')).buf.toString());
   assert.ok(s1.hits > s0.hits);
 });
+
+test('a literal normalization marker never replays a stripped prompt as an exact hit', async () => {
+  const body = uniq({ system: 'Current date: Monday' });
+  await post(P.port, body);
+  await P.waitForEntry(body);
+  const literal = { ...body, system: '<NORM>' };
+  assert.equal((await post(P.port, literal)).xcache, 'MISS');
+  await P.waitForEntry(literal);
+  assert.equal((await post(P.port, { ...body, system: 'Current date: Tuesday' })).xcache, 'HIT-NORM');
+  assert.equal(P.state.count, 2);
+});
+
+test('opaque bodies and unmatched JSON are exact-only even with normalization enabled', async () => {
+  const body = uniq();
+  for (const raw of ['opaque one', 'opaque two', JSON.stringify(body, null, 2), JSON.stringify(body)]) {
+    assert.equal((await post(P.port, raw)).xcache, 'MISS');
+    await P.waitForEntry(raw);
+    assert.equal((await post(P.port, raw)).xcache, 'HIT');
+  }
+  assert.equal(P.state.count, 4);
+});

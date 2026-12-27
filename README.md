@@ -15,10 +15,14 @@ cd llm-cache-proxy
 ./cachectl-a.sh setup
 ./cachectl-a.sh on
 export ANTHROPIC_BASE_URL=http://127.0.0.1:4000
-export ANTHROPIC_API_KEY=anything
+export ANTHROPIC_API_KEY=anything  # only when CACHE_AUTH_TOKEN is unset
 ```
 
-Setup stores your real key in the ignored `.env`. For an installed npm or Homebrew
+Run `./cachectl-a.sh validate` to check the local setup without a paid request.
+If you configured `CACHE_AUTH_TOKEN`, use that token as the client API key.
+Keep the real upstream key in the ignored `.env` that setup writes.
+
+For an installed npm or Homebrew
 package, use `llm-cache-proxy setup` and `llm-cache-proxy on`; its config lives in
 `~/.llm-cache-a/.env`. See [installation](docs/INSTALLATION.md).
 
@@ -61,6 +65,6 @@ only deliberately. Built-in dollar rates are estimates; check the provider invoi
 Start with the maintained [project wiki](docs/wiki/README.md), [usage guide](USAGE.md),
 [development guide](docs/DEVELOPMENT.md), [test strategy](docs/TESTING.md),
 [security model](docs/SECURITY.md) and [contributing guide](CONTRIBUTING.md).
-The [bootstrap audit](docs/repo-bootstrap-audit-2026-11-12.md) records adaptations
-and the [optimizer report](docs/code-deep-optimizer-2026-11-12.md) records verification.
+The [optimizer report](docs/history/code-deep-optimizer-2026-12-26.md) records the
+latest offline checks and their limits.
 Licensed under [MIT](LICENSE).

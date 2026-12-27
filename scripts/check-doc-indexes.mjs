@@ -1,11 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildOutputs } from './generate-doc-indexes.mjs';
-for (const [file, expected] of Object.entries(buildOutputs())) {
+const outputs = buildOutputs();
+for (const [file, expected] of Object.entries(outputs)) {
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== expected) throw new Error(`${file} is stale; run npm run docs:generate`);
 }
-const index = JSON.parse(fs.readFileSync('docs/high_signal_file_index.json', 'utf8'));
-const markdown = [...new Set(['README.md', 'CLAUDE.md', 'AGENTS.md', 'GEMINI.md', ...index.map(e => e.path).filter(f => f.endsWith('.md'))])];
+const index = JSON.parse(outputs['docs/high_signal_file_index.json']);
+const markdown = [
+  'CLAUDE.md', 'AGENTS.md', 'GEMINI.md',
+  ...index.map(e => e.path).filter(f => f.endsWith('.md')),
+  ...Object.keys(outputs).filter(file => /\.(?:md|txt)$/.test(file)),
+];
 let count = 0;
 for (const file of markdown) {
   const text = fs.readFileSync(file, 'utf8');

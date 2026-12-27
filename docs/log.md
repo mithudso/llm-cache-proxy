@@ -13,3 +13,8 @@ Append-only. Newest entries at the bottom.
 
 - Started in grow mode with two pages: agent-client-support and releasing
 - Existing documents under `docs/` were not split or moved
+
+## [2026-12-26] maintenance | replay, controller and retrieval checks
+
+- Recorded the new alias boundaries in [[agent-client-support]] and updated upgrade guidance.
+- Updated the operating runbook and component reference. See [[code-deep-optimizer-2026-12-26]].

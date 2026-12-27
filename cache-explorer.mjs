@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const DIR = path.join(os.homedir(), '.llm-cache-a');
 const ENTRIES = path.join(DIR, 'entries');
+const tokenCount = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
 
 // Read all cache entries (a .bin payload + its .json meta) into a sortable list.
 export function listEntries() {
@@ -31,7 +32,7 @@ export function listEntries() {
     try { bytes = fs.statSync(bin).size; } catch { continue; }
     try { meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')); if (!meta || typeof meta !== 'object') meta = {}; ts = Number(meta.ts) || 0; } catch { /* orphan bin */ }
     const u = meta.usage || {};
-    out.push({ key, bytes, ts, model: meta.model || '?', contentType: meta.contentType || '?', in: u.input_tokens || 0, out: u.output_tokens || 0, bin, metaPath });
+    out.push({ key, bytes, ts, model: meta.model || '?', contentType: meta.contentType || '?', in: tokenCount(u.input_tokens), out: tokenCount(u.output_tokens), bin, metaPath });
   }
   out.sort((a, b) => b.ts - a.ts);   // newest first
   return out;
@@ -51,7 +52,23 @@ const matches = (entries, prefix) => entries.filter((e) => e.key.startsWith(pref
 const ago = (ts) => { if (!ts) return '?'; const s = Math.max(0, Math.round((Date.now() - ts) / 1000)); if (s < 60) return s + 's'; if (s < 3600) return Math.round(s / 60) + 'm'; if (s < 86400) return Math.round(s / 3600) + 'h'; return Math.round(s / 86400) + 'd'; };
 const kb = (b) => (b < 1024 ? b + 'B' : (b / 1024).toFixed(1) + 'K');
 const terminalSafe = (text) => String(text).replace(/[\x00-\x1f\x7f-\x9f]/g, ch => `\\x${ch.charCodeAt(0).toString(16).padStart(2, '0')}`);
-const row = (e) => `${e.key.slice(0, 12)}  ${terminalSafe(e.model).slice(0, 28).padEnd(28)} ${ago(e.ts).padStart(4)}  ${kb(e.bytes).padStart(6)}  ${(e.in + e.out)}tok`;
+function row(e, width = Infinity) {
+  const key = e.key.slice(0, 12);
+  const totals = ` ${ago(e.ts).padStart(4)}  ${kb(e.bytes).padStart(6)}  ${e.in + e.out}tok`;
+  const space = Math.max(0, Math.min(28, width - key.length - 2 - totals.length));
+  const model = terminalSafe(e.model).slice(0, space).padEnd(space);
+  return `${key}  ${model}${totals}`.slice(0, width);
+}
+
+// Read only the requested prefix, even for a large cached response.
+function preview(file, limit) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const buf = Buffer.alloc(limit);
+    const count = fs.readSync(fd, buf, 0, limit, 0);
+    return terminalSafe(buf.toString('utf8', 0, count));
+  } finally { fs.closeSync(fd); }
+}
 
 // ---- non-interactive CLI ----
 function cli(argv) {
@@ -59,11 +76,11 @@ function cli(argv) {
   if (['--view', '--invalidate', '--rm'].includes(flag) && !/^[a-f0-9]{4,64}$/.test(arg || '')) {
     process.stderr.write('provide a hexadecimal cache key prefix (4–64 characters)\n'); return 1;
   }
-  const entries = listEntries();
   if (flag === '--help' || flag === '-h') {
     process.stdout.write('cache-explorer: --list | --json | --view <key> | --invalidate <key>  (no args = TUI)\n');
     return 0;
   }
+  const entries = listEntries();
   if (flag === '--json') { process.stdout.write(JSON.stringify(entries, null, 2) + '\n'); return 0; }
   if (flag === '--list' || flag === '-l') {
     process.stdout.write(`${entries.length} entr${entries.length === 1 ? 'y' : 'ies'} in ${ENTRIES}\n`);
@@ -76,7 +93,8 @@ function cli(argv) {
     if (m.length !== 1) { process.stderr.write('ambiguous cache key prefix\n'); return 1; }
     const e = m[0];
     process.stdout.write(`key:   ${e.key}\nmodel: ${terminalSafe(e.model)}\nage:   ${ago(e.ts)}\nsize:  ${kb(e.bytes)}\ntokens:${e.in}+${e.out}\ntype:  ${terminalSafe(e.contentType)}\n--- body (first 600 bytes) ---\n`);
-    try { process.stdout.write(terminalSafe(fs.readFileSync(e.bin).subarray(0, 600).toString('utf8')) + '\n'); } catch { /* entry removed concurrently */ }
+    try { process.stdout.write(preview(e.bin, 600) + '\n'); }
+    catch { process.stderr.write('Entry no longer readable. Refresh the list.\n'); return 1; }
     return 0;
   }
   if (flag === '--invalidate' || flag === '--rm') {
@@ -99,32 +117,46 @@ function tui() {
   const clear = () => out('\x1b[2J\x1b[H');
   function render() {
     clear();
-    out(`llm-cache cache explorer — ${entries.length} entries in ${ENTRIES}\n`);
-    out('↑/↓ move · enter view · d invalidate · r refresh · q quit\n\n');
+    const columns = process.stdout.columns || 80;
+    const title = `Cache explorer — ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`;
+    const location = ` in ${terminalSafe(ENTRIES)}`;
+    out(title + (title.length + location.length <= columns ? location : '') + '\n');
     if (mode === 'view' && entries[sel]) {
       const e = entries[sel];
       out(`key:   ${e.key}\nmodel: ${terminalSafe(e.model)}\nage:   ${ago(e.ts)}   size: ${kb(e.bytes)}   tokens: ${e.in}+${e.out}\ntype:  ${terminalSafe(e.contentType)}\n\n--- body (first 1200 bytes) ---\n`);
-      try { out(terminalSafe(fs.readFileSync(e.bin).subarray(0, 1200).toString('utf8')) + '\n'); } catch { /* entry removed concurrently */ }
-      out('\n[any key returns to the list]\n');
+      try { out(preview(e.bin, 1200) + '\n'); }
+      catch { out('Entry no longer readable. Refresh the list.\n'); }
+      out('\n[q quit · any other key returns to the list]\n');
       return;
     }
+    out('↑↓/jk move  Enter view  d/x delete' + (columns < 55 ? '\n' : '  ') + 'r refresh  q quit\n\n');
     if (!entries.length) out('  (cache is empty)\n');
     const height = Math.max(1, (process.stdout.rows || 24) - 7);
     const first = Math.max(0, sel - height + 1);
-    entries.slice(first, first + height).forEach((e, i) => out(`${i + first === sel ? '\x1b[7m>' : ' '} ${row(e)}\x1b[0m\n`));
+    entries.slice(first, first + height).forEach((e, i) => out(`${i + first === sel ? '\x1b[7m>' : ' '} ${row(e, Math.max(1, columns - 2))}\x1b[0m\n`));
     if (status) out(`\n${status}\n`);
   }
   function quit() { try { process.stdin.setRawMode(false); } catch { /* ignore */ } clear(); process.exit(0); }
   process.stdin.setRawMode(true); process.stdin.resume(); process.stdin.setEncoding('utf8');
+  process.stdout.on('resize', render);
   render();
   process.stdin.on('data', (k) => {
     if (k === 'q' || k === '\x03') return quit();
     if (mode === 'view') { mode = 'list'; render(); return; }
     if (k === '\x1b[A' || k === 'k') sel = Math.max(0, sel - 1);
-    else if (k === '\x1b[B' || k === 'j') sel = Math.min(entries.length - 1, sel + 1);
+    else if ((k === '\x1b[B' || k === 'j') && entries.length) sel = Math.min(entries.length - 1, sel + 1);
     else if (k === '\r' && entries[sel]) mode = 'view';
-    else if ((k === 'd' || k === 'x') && entries[sel]) { const e = entries[sel]; invalidate(e.key); status = `invalidated ${e.key.slice(0, 12)}`; entries = listEntries(); sel = Math.min(sel, Math.max(0, entries.length - 1)); }
-    else if (k === 'r') { entries = listEntries(); sel = Math.min(sel, Math.max(0, entries.length - 1)); status = 'refreshed'; }
+    else if (k === 'r' || ((k === 'd' || k === 'x') && entries[sel])) {
+      const key = entries[sel]?.key;
+      if (k === 'r') status = 'refreshed';
+      else {
+        try { status = `${invalidate(key) ? 'invalidated' : 'already removed'} ${key.slice(0, 12)}`; }
+        catch { status = 'Could not remove entry. Check file permissions.'; }
+      }
+      entries = listEntries();
+      const current = entries.findIndex(e => e.key === key);
+      sel = current >= 0 ? current : Math.min(sel, Math.max(0, entries.length - 1));
+    }
     render();
   });
 }

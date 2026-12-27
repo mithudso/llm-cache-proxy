@@ -16,7 +16,7 @@ maintained references instead of duplicating commands in a separate wiki reposit
 | Secrets, exposure and incidents | [Security](../SECURITY.md), [runbooks](../runbooks/operations.md) |
 | External calls | [Operations](../external-calls.md), [generated registry](../operations-registry.json) |
 | Constraints and strategy | [Requirements](../requirements.md), [known limits](../known-issues.md) |
-| Maintenance evidence | [Bootstrap audit](../repo-bootstrap-audit-2026-11-12.md), [optimizer](../code-deep-optimizer-2026-11-12.md) |
+| Maintenance evidence | [Bootstrap audit](../repo-bootstrap-audit-2026-11-12.md), [November review](../code-deep-optimizer-2026-11-12.md), [December review](../history/code-deep-optimizer-2026-12-26.md) |
 
 Project strategy: retain a small, local, zero-dependency replay tool for deterministic
 workloads. Preserve exact bytes, safe local control, and explicit paid-call boundaries.

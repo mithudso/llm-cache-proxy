@@ -11,6 +11,7 @@ function main() {
   const routes = [
     ['GET', '/health', 'Open liveness probe'], ['GET', '/stats', 'Session and all-time counters'],
     ['GET', '/metrics', 'Prometheus counters'], ['GET', '/monitor', 'Live SSE events'],
+    ['POST', '/messages', 'Agent alias sharing the /v1/messages upstream and cache'],
     ['POST', '/v1/messages', 'Paid miss or byte-exact replay'],
   ].map(([method, path, description]) => ({ method, path, description }));
   const actual = extractRoutes(fs.readFileSync('proxy-a.mjs', 'utf8'));

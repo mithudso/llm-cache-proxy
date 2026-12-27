@@ -86,3 +86,19 @@ test('disconnected oversized-response waiters never start an extra upstream call
   await sleep(30);
   assert.equal(P.state.count, 1);
 });
+
+test('decoding a compressed body for validation obeys the retained response limit', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const data = gzipSync(JSON.stringify({ content: 'x'.repeat(4096) }));
+  assert.ok(data.length < 1024);
+  P.setResponder((req, res, raw, state) => {
+    state.count++;
+    res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' });
+    res.end(data);
+  });
+  const body = uniq();
+  assert.deepEqual((await post(P.port, body)).buf, data);
+  await P.settled();
+  assert.equal((await post(P.port, body)).xcache, 'MISS');
+  assert.equal(P.state.count, 2);
+});

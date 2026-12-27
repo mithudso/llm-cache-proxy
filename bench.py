@@ -10,6 +10,7 @@ import os
 import time
 import urllib.request
 
+OUTCOMES = {"MISS", "HIT", "HIT-NORM", "HIT-SUFFIX", "HIT-COALESCED"}
 PRICE = {
     "claude-haiku-4-5-20251001": (0.8e-6, 4e-6),
     "claude-opus-4-8": (15e-6, 75e-6),
@@ -28,9 +29,13 @@ def call(base_url, model, prompt):
     with urllib.request.urlopen(req, timeout=120) as response:
         result = json.load(response)
         classification = response.headers.get("x-cache", "UNKNOWN")
-    usage = result.get("usage", {})
-    return (usage.get("input_tokens", 0), usage.get("output_tokens", 0),
-            time.perf_counter() - started, classification)
+    if not isinstance(result, dict) or result.get("type") == "error" or "error" in result:
+        raise ValueError("invalid provider response; stopping before another call")
+    usage = result.get("usage")
+    fields = ("input_tokens", "output_tokens")
+    if not isinstance(usage, dict) or any(type(usage.get(k)) is not int or usage[k] < 0 for k in fields):
+        raise ValueError("missing or invalid usage; stopping before another call")
+    return (usage["input_tokens"], usage["output_tokens"], time.perf_counter() - started, classification)
 
 
 def cost(model, itok, otok):
@@ -40,7 +45,7 @@ def cost(model, itok, otok):
 
 def estimated_costs(model, results):
     """Replay carries original usage, so only x-cache can identify an unbilled hit."""
-    if any(row[3] not in {"MISS", "HIT", "HIT-NORM", "HIT-SUFFIX", "HIT-COALESCED"} for row in results):
+    if any(row[3] not in OUTCOMES for row in results):
         raise ValueError("missing or unknown x-cache classification; cannot estimate savings")
     naive = sum(cost(model, row[0], row[1]) for row in results)
     actual = sum(cost(model, row[0], row[1]) for row in results if row[3] == "MISS")
@@ -56,18 +61,26 @@ def main(argv=None):
     args = ap.parse_args(argv)
     if args.identical < 1 or args.varied < 0:
         ap.error("--identical must be >=1 and --varied must be >=0")
+
+    def measure(text):
+        row = call(args.base_url, args.model, text)
+        if row[3] not in OUTCOMES:
+            raise ValueError("missing or unknown x-cache classification; stopping before another call")
+        return row
+
     nonce = time.time_ns()
     prompt = f"Summarize the CAP theorem in one sentence. benchmark={nonce}"
-    results = [call(args.base_url, args.model, prompt) for _ in range(args.identical)]
-    varied = [call(args.base_url, args.model, f"Explain distributed caching idea {n}. benchmark={nonce}")
+    results = [measure(prompt) for _ in range(args.identical)]
+    varied = [measure(f"Explain distributed caching idea {n}. benchmark={nonce}")
               for n in range(args.varied)]
     naive, actual = estimated_costs(args.model, results)
     hits = sum(row[3].startswith("HIT") for row in results)
-    warm = results[1:]
     print("\n=== MEASURED CACHE RESULTS ===")
     print(f"identical calls: {len(results)}; cache hits: {hits}; upstream MISS: {len(results) - hits}")
-    print(f"cold latency: {results[0][2]:.3f}s; warm avg latency: "
-          f"{sum(row[2] for row in warm) / max(1, len(warm)):.3f}s")
+    for outcome in ("MISS", "HIT"):
+        timings = [row[2] for row in results if row[3].startswith(outcome)]
+        average = f"{sum(timings) / len(timings):.3f}s" if timings else "n/a"
+        print(f"{outcome} avg latency: {average}")
     saved = 100 * (naive - actual) / naive if naive else 0
     print(f"estimated identical cost: naive ${naive:.5f} -> upstream ${actual:.5f}; saved {saved:.1f}%")
     if varied:

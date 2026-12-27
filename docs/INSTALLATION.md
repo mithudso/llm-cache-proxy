@@ -4,7 +4,7 @@
 
 Install Node 18+ (Node 22+ for coverage), Bash and curl. Clone the repository.
 No npm or Python runtime dependencies are needed. Run `./cachectl-a.sh setup`, then
-`./cachectl-a.sh on`. Setup stores the real key in ignored `<repo>/.env` with mode600.
+`./cachectl-a.sh on`. Setup stores the real key in ignored `<repo>/.env` with mode `0600`.
 Point clients at `http://127.0.0.1:4000`. See [usage](../USAGE.md) for auth and IPv6.
 
 ## Installed package
@@ -29,6 +29,13 @@ service. Do not install or reload services merely to test repository edits.
 Stop the owned instance deliberately before upgrading its installation, preserve
 `.env` and local cache data, update source or the package, validate config, then
 restart. An ordinary repository merge does not update a published npm/Homebrew release.
+
+When upgrading from 2.0.10 or earlier, exact keys remain readable. New normalized
+and suffix aliases use separate keys and may require a fresh paid MISS. Older aliases
+have no type marker, so they can look like exact entries until they expire. If you
+previously used partial matching, review affected entries and follow the
+[cache recovery procedure](runbooks/operations.md#cache-recovery) before relying on
+a repeat. An upgrade never clears your store.
 
 Remove a source boot service with `./cachectl-a.sh uninstall` before removing the
 checkout. `./cachectl-a.sh stop` or `llm-cache-proxy stop` stops the owned process.

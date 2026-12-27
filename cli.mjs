@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { randomBytes } from 'node:crypto';
-import { loadEnvFile, writeEnvFile, readControllerConfig, requestLocal, stopProxy } from './lib/controller.mjs';
+import { loadEnvFile, parseEnvText, writeEnvFile, readControllerConfig, readStartupConfig, requestLocal, probeSummary, stopProxy } from './lib/controller.mjs';
 import { readLimits, validateNormalization, validatePrices } from './lib/proxy-validation.mjs';
 
 const DIR = path.join(os.homedir(), '.llm-cache-a');
@@ -16,7 +16,7 @@ const PIDFILE = path.join(DIR, 'proxy.pid');
 const LOG = path.join(DIR, 'proxy.log');
 const ENV_FILE = path.join(DIR, '.env');          // canonical home for npm/Homebrew installs
 const PROXY = fileURLToPath(new URL('./proxy-a.mjs', import.meta.url));
-fs.mkdirSync(DIR, { recursive: true });
+fs.mkdirSync(DIR, { recursive: true, mode: 0o700 });
 
 // Load one configuration file. Explicit environment values take precedence.
 function loadEnv() {
@@ -64,19 +64,19 @@ async function setup() {
   rl.close();
 
   if (!/^sk-ant-[A-Za-z0-9_-]+$/.test(key)) throw new Error('API key must use the sk-ant- prefix and contain only letters, digits, underscores or hyphens');
+  const saved = fs.existsSync(ENV_FILE) ? parseEnvText(fs.readFileSync(ENV_FILE, 'utf8')) : {};
   const values = { ANTHROPIC_API_KEY_REAL: key, CACHE_PORT: port, CACHE_TTL_SEC: ttl, CACHE_MAX_ENTRIES: max, CACHE_HOST: host };
   readControllerConfig(values);
   for (const [name, value] of [['CACHE_TTL_SEC', ttl], ['CACHE_MAX_ENTRIES', max]]) {
     const minimum = name === 'CACHE_TTL_SEC' ? 0 : 1;
     if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < minimum) throw new Error(`${name} must be an integer >= ${minimum}`);
   }
+  readLimits(values);
   if (!['127.0.0.1', '::1', 'localhost'].includes(host)) values.CACHE_AUTH_TOKEN = process.env.CACHE_AUTH_TOKEN || randomBytes(24).toString('hex');
   else if (process.env.CACHE_AUTH_TOKEN) values.CACHE_AUTH_TOKEN = process.env.CACHE_AUTH_TOKEN;
-  writeEnvFile(ENV_FILE, values);
+  writeEnvFile(ENV_FILE, { ...saved, ...values });
   Object.assign(process.env, values);
   console.log(`\nWrote ${ENV_FILE} (chmod 600).`);
-
-
 }
 
 async function start(off) {
@@ -94,12 +94,10 @@ async function start(off) {
       process.exit(1);
     }
   }
-  const config = readControllerConfig();
-  readLimits(process.env);
-  if (!['127.0.0.1', '::1', 'localhost'].includes(config.host) && !config.token) throw new Error('Non-loopback CACHE_HOST requires CACHE_AUTH_TOKEN');
-  stop(); await new Promise((s) => setTimeout(s, 500));
+  const config = readStartupConfig();
+  if (stop()) await new Promise((s) => setTimeout(s, 500));
   try {
-    await get('/health');
+    await requestLocal('/health', { ...config, token: '' });
     throw new Error('Configured port already serves another process; refusing to start');
   } catch (error) { if (error.code !== 'ECONNREFUSED') throw error; }
   const out = fs.openSync(LOG, 'a');
@@ -115,9 +113,12 @@ async function start(off) {
     fs.rmSync(PIDFILE, { force: true });
     throw new Error('proxy did not become ready; see ' + LOG);
   }
-  console.log(`\nllm-cache-proxy ${off ? '(bypass) ' : ''}ready on http://localhost:${readControllerConfig().port} (pid ${child.pid})`);
-  console.log(`  export ANTHROPIC_BASE_URL=http://localhost:${readControllerConfig().port}`);
-  console.log('  export ANTHROPIC_API_KEY=anything   # client key ignored; .env key is used');
+  const host = config.requestHost.includes(':') ? `[${config.requestHost}]` : config.requestHost;
+  const baseURL = `http://${host}:${config.port}`;
+  console.log(`\nllm-cache-proxy ${off ? '(bypass) ' : ''}ready on ${baseURL} (pid ${child.pid})`);
+  console.log(`  export ANTHROPIC_BASE_URL=${baseURL}`);
+  if (config.token) console.log('  Use the configured CACHE_AUTH_TOKEN as the client API key or send it in x-cache-auth.');
+  else console.log('  export ANTHROPIC_API_KEY=anything   # client key ignored; .env key is used');
 }
 
 async function restart() {
@@ -155,9 +156,7 @@ async function validate() {
 
   let config;
   try {
-    config = readControllerConfig();
-    readLimits(process.env);
-    if (!['127.0.0.1', '::1', 'localhost'].includes(config.host) && !config.token) throw new Error('Non-loopback CACHE_HOST requires CACHE_AUTH_TOKEN');
+    config = readStartupConfig();
     pass(`CACHE_PORT=${config.port}`);
     pass(`CACHE_HOST=${config.host}`);
     if (config.token) pass('CACHE_AUTH_TOKEN — set (token-gated exposure enabled)');
@@ -190,32 +189,20 @@ async function validate() {
     console.log(`\nRuntime (proxy at :${config.port}):`);
     let health;
     try { health = await get('/health'); } catch (error) {
-      if (error.code !== 'ECONNREFUSED') { fail('Runtime probe failed: ' + error.message); }
+      if (error.code === 'ECONNREFUSED') console.log('  - proxy not running (skipping runtime checks)');
+      else fail('Runtime probe failed: ' + error.message);
     }
-    if (!health) {
-      console.log(`  - proxy not running (skipping runtime checks)`);
-    } else if (health.status !== 200) {
+    if (health && health.status !== 200) {
       fail(`/health → ${health.status}`);
-    } else {
+    } else if (health) {
       pass(`/health → 200`);
 
-      const sr = await get('/stats');
-      if (!sr || sr.status !== 200) {
-        fail(`/stats → ${sr?.status ?? 'no response'}`);
-      } else {
+      for (const route of ['/stats', '/metrics']) {
         try {
-          const s = JSON.parse(sr.body);
-          pass(`/stats → 200 (${s.calls} calls, ${s.hits} hits, ${s.hit_rate_pct}% hit rate, cache ${s.cache})`);
-        } catch { fail(`/stats → 200 but body is not valid JSON`); }
-      }
-
-      const mr = await get('/metrics');
-      if (!mr || mr.status !== 200) {
-        fail(`/metrics → ${mr?.status ?? 'no response'}`);
-      } else if (!mr.body.includes('llm_cache_calls_total')) {
-        fail(`/metrics → 200 but missing expected 'llm_cache_calls_total' metric`);
-      } else {
-        pass(`/metrics → 200 (Prometheus format, expected metrics present)`);
+          const response = await get(route);
+          if (response.status !== 200) fail(`${route} → ${response.status}`);
+          else pass(`${route} → 200 (${probeSummary(route, response.body)})`);
+        } catch (error) { fail(`${route} — ${error.message}`); }
       }
     }
 
@@ -250,7 +237,7 @@ async function main() {
       `\nConfig file: ${ENV_FILE}\n` +
       'Docs: https://github.com/mithudso/llm-cache-proxy'
     );
-    process.exit(cmd ? 1 : 0);
+    process.exit(cmd && !['help', '-h', '--help'].includes(cmd) ? 1 : 0);
   }
 
 }
