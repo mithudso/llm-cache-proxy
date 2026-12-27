@@ -1,0 +1,1424 @@
+{
+ "files": {
+  ".aider.conf.yml": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "8f81c4b7235870fa620329db2a00754aea2228b8",
+   "verdict": "CLEAN"
+  },
+  ".claude/scripts/docs-lint.py": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "18496276e1dd71dfb15cde1e69a3af66499b9849",
+   "verdict": "CLEAN"
+  },
+  ".github/FUNDING.yml": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "8d6720767de51695bc85db532f8d53b4971a30af",
+   "verdict": "CLEAN"
+  },
+  ".github/dependabot.yml": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "a5e7e5f0b01f9c31e9d2982306937fbbc8999f03",
+   "verdict": "CLEAN"
+  },
+  ".github/workflows/ci.yml": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "84a3ad093b8bc830f00e6215452250662f9e73ac",
+   "verdict": "CLEAN"
+  },
+  ".github/workflows/homebrew.yml": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "44823bc9c5ffe3077e8cc9d9d23c6e2a6a91775e",
+   "verdict": "CLEAN"
+  },
+  ".github/workflows/token-expiry-check.yml": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "80945e4af00fd3ff95d289a6f95390293051347d",
+   "verdict": "CLEAN"
+  },
+  "bench.py": {
+   "date": "2026-12-26",
+   "findings": 1,
+   "mode": "partial",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "cbb06ab60aaacc47861239808ad2839942ef9ce7",
+   "verdict": "BLIND-AUDIT-DISSENT"
+  },
+  "bench_test.py": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "0766aa8917600d41bf071eb1b8a98675db97c652",
+   "verdict": "REGRESSION-VERIFIED"
+  },
+  "cache-explorer.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "a6ce5ca932b297280a14d9e90c822a27935db588",
+   "verdict": "CLEAN"
+  },
+  "cache-explorer.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "4ec57b6c9cf24c8b468aed70e9acd0f0f1b89c47",
+   "verdict": "CLEAN"
+  },
+  "cachectl-a.sh": {
+   "date": "2026-12-26",
+   "findings": 3,
+   "mode": "partial",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "58aa80f9005ab0f8dd0c6d14ec07182ad3214808",
+   "verdict": "BLIND-AUDIT-DISSENT"
+  },
+  "cachectl.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "fcee9897d59a1f3261be12eeb552fc6cca053061",
+   "verdict": "REGRESSION-VERIFIED"
+  },
+  "cli.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "partial",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "3beb550d2f260e9acf549249b1d5e823d02a6a6b",
+   "verdict": "REGRESSION-VERIFIED"
+  },
+  "cli.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "b47e865c6dc450c193ae05207f842b0721f9e693",
+   "verdict": "CLEAN"
+  },
+  "doc-tools.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "06bfa690d1f97d99adce12769164103ecf6e11a5",
+   "verdict": "CLEAN"
+  },
+  "fidelity-local.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "c74d277b1bc85560367cb1220dd14c922e5ac155",
+   "verdict": "REGRESSION-VERIFIED"
+  },
+  "lib/controller.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "partial",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "38718f1809e6f1df2a92d57c2bf5a8497340d720",
+   "verdict": "REGRESSION-VERIFIED"
+  },
+  "lib/operations-registry.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "01c507e7efc365a816e7cb7281c089fc4b4ab75a",
+   "verdict": "CLEAN"
+  },
+  "lib/proxy-config.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "da5b1ffccf89fc666cc5c1d4b1213c0cf3b95b0d",
+   "verdict": "CLEAN"
+  },
+  "lib/proxy-validation.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "partial",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "0e6bf78bb39e0e4d8fb817a6690228c79add3e70",
+   "verdict": "REGRESSION-VERIFIED"
+  },
+  "manifest.json": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "34dc18352c72c37397b0fef137ecb4b645370e5f",
+   "verdict": "CLEAN"
+  },
+  "package.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "e40477479e5504f9ba4b140fa5ab5466fe4b4e5d",
+   "verdict": "CLEAN"
+  },
+  "proxy-a.mjs": {
+   "date": "2026-12-26",
+   "findings": 1,
+   "mode": "partial",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "c8ca50389cea2922de8baa885fe1c1b83a9a721a",
+   "verdict": "BLIND-AUDIT-DISSENT"
+  },
+  "proxy-agents.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "32097968f936b46b9f08ff8e65ea18014cd8803b",
+   "verdict": "CLEAN"
+  },
+  "proxy-auth.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "dfb0af5c1485ff23184a2508f987b387ad1e6ee9",
+   "verdict": "CLEAN"
+  },
+  "proxy-bind.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "d1b2ac2cdcf3734ed86146ea29d34dd18b202912",
+   "verdict": "CLEAN"
+  },
+  "proxy-cacheoff.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "7ee25cbf3afaba8f9618dd0c7812a0b6e4c83a68",
+   "verdict": "CLEAN"
+  },
+  "proxy-eviction-pricing.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "77b291a252207753e04ff02d5f653fe506c2d8f3",
+   "verdict": "CLEAN"
+  },
+  "proxy-hardening.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "feaba393051f97c92b20525f0bf305dd7e8ca37a",
+   "verdict": "CLEAN"
+  },
+  "proxy-limits.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "2ddd903a34d0c8c2ad431a51a1748073751ce483",
+   "verdict": "CLEAN"
+  },
+  "proxy-logging.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "435c28b7e9854699ab50cc8f930e3a04141bbfe6",
+   "verdict": "CLEAN"
+  },
+  "proxy-monitor.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "e13acf4ed09bdb9bf49b442442f34b177a43bd07",
+   "verdict": "CLEAN"
+  },
+  "proxy-normalize-defaults.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "b9181e64eec46cc463abfb218ceeb115b7a91277",
+   "verdict": "CLEAN"
+  },
+  "proxy-normalize.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "d078b7ad7e561d398d13036cd8fddf2e3d8e0bdb",
+   "verdict": "CLEAN"
+  },
+  "proxy-prices.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "a9f4357bec9ecce8e2f21108a90eb2427768f995",
+   "verdict": "CLEAN"
+  },
+  "proxy-prune.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "363869096ab5ffbb1b9b09ffd6c4475a3b719ee2",
+   "verdict": "CLEAN"
+  },
+  "proxy-seed.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "a67924453650ae8162fdb13990e6fd37678679a9",
+   "verdict": "CLEAN"
+  },
+  "proxy-stream-errors.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "5ca0feec73c97fff8222e4f2611421e069e3777d",
+   "verdict": "REGRESSION-VERIFIED"
+  },
+  "proxy-suffix.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "5484e9eceb87df10115135366508796714b6cd59",
+   "verdict": "CLEAN"
+  },
+  "proxy-verbosity.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "6a61d96e82b91bfbeffb540cb38bc2fe85efdea2",
+   "verdict": "CLEAN"
+  },
+  "proxy.test.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "83d16ee3d60e0783b7aff6fbbc70de2941ae0a73",
+   "verdict": "CLEAN"
+  },
+  "scripts/check-doc-indexes.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "3ca328c8fe6f91ba2815c9751c529286928f7e02",
+   "verdict": "CLEAN"
+  },
+  "scripts/check-source.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "b10e609636d629f365a71d73235899f236956f2c",
+   "verdict": "CLEAN"
+  },
+  "scripts/generate-doc-indexes.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "ea44e4ea212f14a78febea6dfa8a6f625b6370fc",
+   "verdict": "CLEAN"
+  },
+  "scripts/generate-ops-registry-doc.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "63a37b8cfc901f579ecc1905b2205d5905f62ea6",
+   "verdict": "CLEAN"
+  },
+  "scripts/rotate-workflow-logs.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {
+    "T4": "Test suite performance applies to test files only."
+   },
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "265871d08449175dfe177588d68d4fe61380adb7",
+   "verdict": "CLEAN"
+  },
+  "test-fidelity.mjs": {
+   "date": "2026-12-26",
+   "findings": 1,
+   "mode": "partial",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "1404ec19511d8ca7cd615b35b71f615bc3672c1b",
+   "verdict": "BLIND-AUDIT-DISSENT"
+  },
+  "test-helpers.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "024ad7d1f13b083c70979cae00263dbbd76bdefc",
+   "verdict": "CLEAN"
+  },
+  "test-normalize-example.mjs": {
+   "date": "2026-12-26",
+   "findings": 0,
+   "mode": "full",
+   "na_passes": {},
+   "passes": [
+    "C1",
+    "C2",
+    "C3",
+    "M1",
+    "M2",
+    "M4",
+    "P1",
+    "P2",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "T1",
+    "T4"
+   ],
+   "review_contract": "cdo-file-coverage-v2",
+   "sha": "68ec19539c4931c09490f308e1cd9527ce6b0e84",
+   "verdict": "CLEAN"
+  }
+ },
+ "runs": [
+  {
+   "deferred": 0,
+   "finished": "2026-12-27T03:57:57Z",
+   "id": "2026-12-27T03:36:50Z",
+   "mode": "full",
+   "passes": {
+    "C1": {
+     "files": 50,
+     "state": "ran"
+    },
+    "C2": {
+     "files": 50,
+     "state": "ran"
+    },
+    "C3": {
+     "files": 50,
+     "state": "ran"
+    },
+    "M1": {
+     "files": 50,
+     "state": "ran"
+    },
+    "M2": {
+     "files": 50,
+     "state": "ran"
+    },
+    "M3": {
+     "files": 0,
+     "reason": "Shared controller configuration, response inspection and operation map reviewed across entry points.",
+     "state": "ran"
+    },
+    "M4": {
+     "files": 50,
+     "state": "ran"
+    },
+    "M5": {
+     "files": 0,
+     "reason": "Controller startup and readiness, usage text, terminal selection, offline inspection and command parity checked.",
+     "state": "ran"
+    },
+    "P1": {
+     "files": 50,
+     "state": "ran"
+    },
+    "P2": {
+     "files": 50,
+     "state": "ran"
+    },
+    "S1": {
+     "files": 50,
+     "state": "ran"
+    },
+    "S2": {
+     "files": 50,
+     "state": "ran"
+    },
+    "S3": {
+     "files": 50,
+     "state": "ran"
+    },
+    "S4": {
+     "files": 50,
+     "state": "ran"
+    },
+    "S5": {
+     "files": 50,
+     "state": "ran"
+    },
+    "T1": {
+     "files": 50,
+     "state": "ran"
+    },
+    "T2": {
+     "files": 0,
+     "reason": "Node built-ins, zero npm runtime dependencies, lockfile, package contents and CI reviewed.",
+     "state": "ran"
+    },
+    "T3": {
+     "files": 0,
+     "reason": "Syntax, Node coverage, Python unittest, mock-only checks, release jobs and docs drift checks reviewed.",
+     "state": "ran"
+    },
+    "T4": {
+     "files": 28,
+     "na_files": 22,
+     "reason": "Test suite performance applies to test files only.",
+     "state": "ran"
+    }
+   },
+   "reviewed": 50,
+   "silent_drops": [],
+   "skipped_unchanged": 0,
+   "started": "2026-12-27T03:36:50Z",
+   "status": "BLIND-AUDIT-DISSENT"
+  }
+ ],
+ "version": 1
+}

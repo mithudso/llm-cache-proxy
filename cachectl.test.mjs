@@ -74,7 +74,9 @@ test('stop preserves an unrelated process referenced by a stale pidfile', async 
     f.stub('pkill', 'touch "$HOME/blanket-kill"; exit 0');
     fs.writeFileSync(path.join(f.home, '.llm-cache-a', 'proxy.pid'), String(child.pid));
     const result = f.run(['stop']);
-    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /another process/);
+    assert.equal(fs.readFileSync(path.join(f.home, '.llm-cache-a', 'proxy.pid'), 'utf8'), String(child.pid));
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(child.exitCode, null);
     assert.equal(child.signalCode, null);
@@ -142,26 +144,42 @@ test('validate reports invalid price data without exiting before the summary', (
 test('setup rotates a key and preserves unrelated optional settings', () => {
   const f = fixture();
   try {
-    fs.writeFileSync(path.join(f.repo, '.env'), 'ANTHROPIC_API_KEY_REAL=sk-ant-old\nCACHE_LOG_LEVEL=debug\n');
+    fs.writeFileSync(path.join(f.repo, '.env'), 'ANTHROPIC_API_KEY_REAL=sk-ant-old\nCACHE_LOG_LEVEL=debug\nCACHE_AUTH_TOKEN=synthetic-token\n');
     const result = f.run(['setup'], { input: 'sk-ant-new\n\n\n\n\n' });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const text = fs.readFileSync(path.join(f.repo, '.env'), 'utf8');
     assert.match(text, /ANTHROPIC_API_KEY_REAL="sk-ant-new"/);
     assert.match(text, /CACHE_LOG_LEVEL="debug"/);
+    assert.match(text, /CACHE_AUTH_TOKEN="synthetic-token"/);
   } finally { f.close(); }
+});
+
+test('on rejects an occupied port before spawning a second listener', t => {
+  const f = fixture();
+  t.after(f.close);
+  f.stub('curl', 'printf 200');
+  f.stub('nohup', 'touch "$HOME/spawned"');
+  const result = f.run(['on']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /already serves another process/);
+  assert.equal(fs.existsSync(path.join(f.home, 'spawned')), false);
+  assert.equal(fs.existsSync(path.join(f.home, '.llm-cache-a', 'proxy.pid')), false);
 });
 
 test('on starts an owned process and stop terminates that process only', async () => {
   const f = fixture();
   let pid;
   try {
-    f.stub('curl', 'printf 200');
+    f.stub('curl', '[ -s "$HOME/.llm-cache-a/proxy.pid" ] || exit 7; printf 200');
+    f.env.CACHE_AUTH_TOKEN = 'synthetic-token';
     fs.writeFileSync(path.join(f.repo, 'proxy-a.mjs'), 'setInterval(() => {}, 1000);\n');
     const result = f.run(['on']);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /READY/);
     pid = Number(fs.readFileSync(path.join(f.home, '.llm-cache-a', 'proxy.pid'), 'utf8'));
     assert.doesNotThrow(() => process.kill(pid, 0));
+    assert.match(result.stdout, /CACHE_AUTH_TOKEN/);
+    assert.doesNotMatch(result.stdout, /synthetic-token|API_KEY=anything/);
     const stopped = f.run(['stop']);
     assert.equal(stopped.status, 0, stopped.stdout + stopped.stderr);
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -182,7 +200,9 @@ test('stop refuses a process that only mentions the proxy path as an argument', 
     await new Promise(resolve => child.once('spawn', resolve));
     fs.writeFileSync(path.join(f.home, '.llm-cache-a', 'proxy.pid'), String(child.pid));
     const result = f.run(['stop']);
-    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /another process/);
+    assert.equal(fs.readFileSync(path.join(f.home, '.llm-cache-a', 'proxy.pid'), 'utf8'), String(child.pid));
     await new Promise(resolve => setTimeout(resolve, 50));
     assert.equal(child.signalCode, null);
     assert.doesNotThrow(() => process.kill(child.pid, 0));
@@ -219,7 +239,7 @@ test('on lets an installed launchd service own the single proxy process', async 
     fs.writeFileSync(path.join(f.repo, 'proxy-a.mjs'), 'import fs from "node:fs"; fs.appendFileSync(process.env.HOME + "/starts", process.pid + "\\n"); setInterval(() => {}, 1000);\n');
     f.env.LCP_TEST_NODE = process.execPath;
     f.env.LCP_TEST_PROXY = path.join(canonicalRepo, 'proxy-a.mjs');
-    f.stub('curl', 'printf 200');
+    f.stub('curl', '[ -s "$HOME/.llm-cache-a/proxy.pid" ] || exit 7; printf 200');
     f.stub('launchctl', 'if [ "$1" = load ]; then "$LCP_TEST_NODE" "$LCP_TEST_PROXY" >/dev/null 2>&1 & echo $! > "$HOME/.llm-cache-a/proxy.pid"; fi; exit 0');
     const result = f.run(['on']);
     assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -270,3 +290,180 @@ test('monitor renders terminal control characters as literal escapes in all even
     }
   } finally { f.close(); }
 });
+
+for (const [file, data] of [['normalize.json', { text_blocks: 'false' }], ['prices.json', { '': [0, 0] }]]) {
+  test(`source validation uses the runtime schema for ${file}`, t => {
+    const f = fixture();
+    t.after(f.close);
+    fs.writeFileSync(path.join(f.home, '.llm-cache-a', file), JSON.stringify(data));
+    const result = f.run(['validate']);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.ok(result.stdout.includes(`✗ ${file}`));
+    assert.match(result.stdout, /Result: 1 error/);
+  });
+}
+
+test('offline stats follow runtime prices, count errors, and skip incomplete ledger rows', t => {
+  const f = fixture();
+  t.after(f.close);
+  f.stub('curl', 'exit 7');
+  for (const file of ['proxy-a.mjs', 'lib/proxy-config.mjs']) {
+    fs.copyFileSync(new URL(`./${file}`, import.meta.url), path.join(f.repo, file));
+  }
+  const cache = path.join(f.home, '.llm-cache-a');
+  fs.writeFileSync(path.join(cache, 'prices.json'), '{"haiku-test":[0.25,0.5]}');
+  fs.writeFileSync(path.join(cache, 'metrics.jsonl'), '{"event":"hit","model":"haiku-test","in":2,"out":4}\n{"event":"error"}\n{"event":');
+  const result = f.run(['stats']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /calls 2 +hits 1 +hit_rate 50\.0% +errors 1/);
+  assert.match(result.stdout, /tokens_saved 6 .*\$2\.5000/);
+});
+
+test('offline stats do not mask an HTTP authentication failure', t => {
+  const f = fixture();
+  t.after(f.close);
+  f.stub('curl', 'case "$*" in *--fail*) exit 22 ;; *) echo "{}" ;; esac');
+  const result = f.run(['stats']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /stats/);
+});
+
+test('source validation fails when runtime endpoints return invalid successful bodies', t => {
+  const f = fixture();
+  t.after(f.close);
+  f.stub('curl', `case "$*" in
+    */stats) printf 'not-json\\n__STATUS__200' ;;
+    */metrics) printf 'wrong_metric 0\\n__STATUS__200' ;;
+    *) printf '200' ;;
+  esac`);
+  const result = f.run(['validate']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /✗ GET \/stats/);
+  assert.match(result.stdout, /✗ GET \/metrics/);
+  assert.match(result.stdout, /Result: 2 error/);
+});
+
+test('source validation accepts only successful probes with the expected counters', t => {
+  const f = fixture();
+  t.after(f.close);
+  f.stub('curl', `case "$*" in
+    */stats) printf '{"calls":7,"hits":4,"hit_rate_pct":57.14,"cache":"on"}\\n__STATUS__200' ;;
+    */metrics) printf '# TYPE llm_cache_calls_total counter\\nllm_cache_calls_total 7\\n__STATUS__200' ;;
+    *) printf '200' ;;
+  esac`);
+  const result = f.run(['validate']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /✓ GET \/stats → 200 \(7 calls, 4 hits/);
+  assert.match(result.stdout, /✓ GET \/metrics → 200/);
+  assert.match(result.stdout, /all checks passed/);
+});
+
+test('a timed-out health probe is a failure, not a stopped process', t => {
+  const f = fixture();
+  t.after(f.close);
+  f.stub('curl', 'printf 000; exit 28');
+  const result = f.run(['validate']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /✗ GET \/health/);
+});
+
+test('setup preserves the previous file when the configured TTL exceeds the runtime limit', t => {
+  const f = fixture();
+  t.after(f.close);
+  const file = path.join(f.repo, '.env');
+  fs.writeFileSync(file, 'CACHE_LOG_LEVEL=debug\n');
+  const result = f.run(['setup'], { input: 'sk-ant-fixture\n\n99999999999999\n\n\n' });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /CACHE_TTL_SEC/);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'CACHE_LOG_LEVEL=debug\n');
+});
+
+test('an unverifiable live PID survives stop, foreground run and install', t => {
+  const f = fixture();
+  t.after(f.close);
+  const file = path.join(f.home, '.llm-cache-a', 'proxy.pid');
+  f.stub('launchctl', 'touch "$HOME/changed"');
+  f.stub('ps', 'exit 1'); // No command text does not establish that the process is dead.
+  fs.writeFileSync(file, String(process.pid));
+  fs.writeFileSync(path.join(f.repo, 'proxy-a.mjs'), 'process.exit(0);\n');
+  for (const action of ['stop', 'run', 'install']) {
+    const result = f.run([action]);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, /verify/i);
+    assert.equal(fs.readFileSync(file, 'utf8'), String(process.pid));
+    assert.equal(fs.existsSync(path.join(f.home, 'changed')), false);
+  }
+});
+
+test('install requires stopping an owned manual instance before changing services', t => {
+  const f = fixture();
+  t.after(f.close);
+  const file = path.join(f.home, '.llm-cache-a', 'proxy.pid');
+  fs.writeFileSync(file, String(process.pid));
+  f.stub('ps', 'echo "node $PWD/proxy-a.mjs"');
+  f.stub('launchctl', 'touch "$HOME/changed"');
+  const result = f.run(['install']);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /stop.*before installing/i);
+  assert.equal(fs.readFileSync(file, 'utf8'), String(process.pid));
+  assert.equal(fs.existsSync(path.join(f.home, 'changed')), false);
+  assert.equal(fs.existsSync(path.join(f.home, 'Library/LaunchAgents/com.llm-cache-proxy.plist')), false);
+});
+
+test('invalid settings leave the running service alone before restart or installation', t => {
+  const f = fixture();
+  t.after(f.close);
+  assert.equal(f.run(['install']).status, 0);
+  f.stub('launchctl', 'touch "$HOME/changed"; exit 1');
+  for (const [action, settings, reason] of [
+    ['restart', { CACHE_TTL_SEC: '-1' }, /CACHE_TTL_SEC/],
+    ['install', { CACHE_HOST: '0.0.0.0' }, /CACHE_AUTH_TOKEN/],
+  ]) {
+    const result = f.run([action], { env: { ...f.env, ...settings } });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(result.stderr, reason);
+    assert.equal(fs.existsSync(path.join(f.home, 'changed')), false);
+  }
+});
+
+test('stop still cleans a PID file after its process exits', t => {
+  const f = fixture();
+  t.after(f.close);
+  const child = spawnSync(process.execPath, ['-e', 'process.exit(0)']);
+  assert.equal(child.status, 0);
+  const file = path.join(f.home, '.llm-cache-a', 'proxy.pid');
+  fs.writeFileSync(file, String(child.pid));
+  const result = f.run(['stop']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(fs.existsSync(file), false);
+});
+
+for (const [platform, file, foreign] of [
+  ['Linux', '.config/systemd/user/llm-cache-proxy.service', 'ExecStart=/bin/bash "/another/cachectl-a.sh" run 0'],
+  ['Darwin', 'Library/LaunchAgents/com.llm-cache-proxy.plist', '<plist><string>/another/cachectl-a.sh</string></plist>'],
+]) {
+  test(`${platform} install and uninstall leave another checkout’s service intact`, t => {
+    const f = fixture('repo & 50% $');
+    t.after(f.close);
+    delete f.env.USER;
+    f.stub('uname', `echo ${platform}`);
+    for (const name of ['systemctl', 'launchctl', 'loginctl']) f.stub(name, 'touch "$HOME/changed"');
+    const destination = path.join(f.home, file);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, foreign);
+    for (const action of ['install', 'uninstall']) {
+      const result = f.run([action]);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.match(result.stderr, /service/);
+      assert.equal(fs.readFileSync(destination, 'utf8'), foreign);
+      assert.equal(fs.existsSync(path.join(f.home, 'changed')), false);
+    }
+
+    fs.unlinkSync(destination);
+    for (const action of ['install', 'install', 'uninstall']) {
+      const result = f.run([action]);
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      assert.equal(fs.existsSync(destination), action !== 'uninstall');
+    }
+  });
+}

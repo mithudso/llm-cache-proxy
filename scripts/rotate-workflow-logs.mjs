@@ -13,7 +13,12 @@ for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');
   const sections = [...text.matchAll(/^## /gm)].map(m => m.index);
   if (sections.length < 2) throw new Error(`Cannot rotate ${file}: fewer than two version sections.`);
-  const cut = sections[sections.length - 1];
+  // The maintenance log is newest first. Prompt history is append-only.
+  // Compare numeric versions so v2.0.10 sorts after v2.0.9 in either order.
+  const versionAt = offset => text.slice(offset).match(/^## (?:Prompt )?v(\d+(?:\.\d+)*)\b/i)?.[1];
+  const first = versionAt(sections[0]), last = versionAt(sections.at(-1));
+  const newestFirst = first && last && first.localeCompare(last, 'en', { numeric: true }) > 0;
+  const retained = newestFirst ? text.slice(0, sections[1]) : text.slice(0, sections[0]) + text.slice(sections.at(-1));
   fs.mkdirSync('docs/archive', { recursive: true });
   const suffix = `${Date.now()}-${randomBytes(6).toString('hex')}`;
   const archive = path.join('docs/archive', `${suffix}-${file}`);
@@ -21,7 +26,7 @@ for (const file of files) {
   // Retain the complete original before publishing the shortened file atomically.
   fs.writeFileSync(archive, text, { flag: 'wx' });
   try {
-    fs.writeFileSync(temporary, text.slice(0, sections[0]) + text.slice(cut), { flag: 'wx' });
+    fs.writeFileSync(temporary, retained, { flag: 'wx' });
     fs.renameSync(temporary, file);
   } finally { fs.rmSync(temporary, { force: true }); }
   console.log(`Archived old sections in ${archive}`);

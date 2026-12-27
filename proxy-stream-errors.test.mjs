@@ -1,6 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { gzipSync } from 'node:zlib';
 import { boot, post, uniq, jsonResponder, get, sleep } from './test-helpers.mjs';
 
 let P;
@@ -50,9 +51,18 @@ test('coalesced rate limits retain Retry-After headers', async () => {
   P.setResponder((req, res, body, state) => {
     state.count++; setTimeout(() => { res.writeHead(429, { 'retry-after': '17', 'content-type': 'application/json' }); res.end('{}'); }, 20);
   });
+  await P.settled();
+  const before = P.mod.statsObj().session;
   const body = uniq();
   const rs = await Promise.all([post(P.port, body), post(P.port, body)]);
   assert.ok(rs.every(r => r.headers['retry-after'] === '17'));
+  await P.settled();
+  const after = P.mod.statsObj().session;
+  assert.equal(after.calls - before.calls, 2);
+  assert.equal(after.coalesced - before.coalesced, 1);
+  assert.equal(after.misses - before.misses, 1);
+  assert.equal(after.hits, before.hits);
+  assert.equal(after.tokens_spent, before.tokens_spent);
   assert.equal(P.state.count, 1);
 });
 
@@ -91,4 +101,85 @@ test('a disconnected leader does not abort an upstream response needed by a wait
   assert.equal(result.xcache, 'HIT-COALESCED');
   assert.equal(JSON.parse(result.buf).ok, true);
   assert.equal(P.state.count, 1);
+});
+
+test('an error before message_stop or data after it prevents replay', async () => {
+  const stop = 'event: message_stop\ndata: {}\n\n';
+  for (const stream of [
+    'event: error\ndata: {"type":"error"}\n\n' + stop,
+    stop + 'data: {"type":"content_block_delta"}\n\n',
+    'event: message_start\ndata: {}\n\n',
+    'event: message_stop\n\n',
+    'event: message_stop\ndata: {\n\n',
+    'event: content_block_delta\ndata: {\n\n' + stop,
+    'event: message_stop\ndata: {"type":"error"}\n\n',
+  ]) {
+    const body = uniq();
+    P.setResponder((req, res, raw, state) => {
+      state.count++;
+      res.writeHead(200, { 'content-type': 'Text/Event-Stream; charset=utf-8' });
+      res.end(stream);
+    });
+    for (let i = 0; i < 2; i++) {
+      const response = await post(P.port, body);
+      assert.equal(response.xcache, 'MISS');
+      assert.equal(response.buf.toString(), stream);
+      await P.settled();
+    }
+    assert.equal(P.state.count, 2);
+    P.resetCount();
+  }
+});
+
+test('an upstream HTML maintenance page with HTTP 200 is forwarded but never cached', async () => {
+  const body = uniq(), payload = '<html>Under maintenance</html>';
+  const before = P.entries().length;
+  P.setResponder((req, res, raw, state) => {
+    state.count++;
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(payload);
+  });
+  for (let i = 0; i < 2; i++) {
+    const response = await post(P.port, body);
+    assert.equal(response.xcache, 'MISS');
+    assert.equal(response.buf.toString(), payload);
+    await P.settled();
+  }
+  assert.equal(P.state.count, 2);
+  assert.equal(P.entries().length, before);
+});
+
+test('an incomplete JSON result or an error envelope is forwarded without replay', async () => {
+  for (const payload of ['{"content":[', '{"type":"error","error":{"type":"api_error"}}', '{"error":{"type":"api_error"}}']) {
+    const body = uniq();
+    P.setResponder((req, res, raw, state) => {
+      state.count++;
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(payload);
+    });
+    assert.equal((await post(P.port, body)).buf.toString(), payload);
+    await P.settled();
+    assert.equal((await post(P.port, body)).xcache, 'MISS');
+    assert.equal(P.state.count, 2);
+    P.resetCount();
+  }
+});
+
+test('compressed failures retain their original bytes but never enter the cache', async () => {
+  for (const payload of [gzipSync('{"content":['), gzipSync('{"type":"error"}'), Buffer.from('corrupt gzip')]) {
+    const body = uniq();
+    P.setResponder((req, res, raw, state) => {
+      state.count++;
+      res.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' });
+      res.end(payload);
+    });
+    for (let i = 0; i < 2; i++) {
+      const response = await post(P.port, body);
+      assert.equal(response.xcache, 'MISS');
+      assert.deepEqual(response.buf, payload);
+      await P.settled();
+    }
+    assert.equal(P.state.count, 2);
+    P.resetCount();
+  }
 });

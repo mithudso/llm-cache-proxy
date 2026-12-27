@@ -39,5 +39,8 @@ for negative asynchronous assertions; avoid longer arbitrary sleeps in new tests
 `npm run test:fidelity` uses a running proxy and real Anthropic key. It checks live
 SSE/tool-use fidelity and coalescing. `python3 bench.py` sends paid misses and reports
 cache classification and estimated dollar savings. Neither runs automatically in CI.
-No live proof, reboot acceptance, native Windows service acceptance or performance
-improvement is established by the offline suite.
+Before sending Messages requests, the fidelity check verifies the local health and
+stats endpoints and requires caching to be on. A failed cold result stops that
+scenario before a repeat. The benchmark groups timings by the actual MISS or HIT
+classification and stops on an unknown result. The offline suite uses fixtures for
+these paths. It cannot establish live performance, native services or reboot behavior.

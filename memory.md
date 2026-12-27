@@ -1,5 +1,16 @@
 # llm-cache-proxy maintenance log
 
+## v2.0.11 - 2026-12-26 (unreleased)
+
+- Delta from v2.0.10 covers cache identity, response validation, usage and
+  eviction, controller parity, explorer behavior and offline measurement.
+- Updated installation guidance, command references and generated retrieval
+  files. See [review and test map](docs/history/code-deep-optimizer-2026-12-26.md).
+- Resume with `npm run validate` in a disposable home, check the final PR and
+  verify the merged content on main. Publishing and paid runs remain separate.
+- Legacy partial matches may persist until expiry. Do not clear a user's cache
+  during an upgrade.
+
 ## v2.0.10 - 2026-12-25 (tests and tooling only, unreleased)
 
 - Tests: fixed sleeps replaced with `P.settled()` polling; the mock binds 127.0.0.1.

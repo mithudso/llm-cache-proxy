@@ -6,9 +6,9 @@
 | cli.mjs | Installed executable | on/off/restart/stop/stats/setup/validate; local files, child process, read-only probes |
 | cachectl-a.sh | Source executable | Full control and user-service commands; delegates safe config/process helpers |
 | cache-explorer.mjs | listEntries, invalidate; executable CLI/TUI | Reads cache; explicit deletion by full key; import has no CLI execution |
-| lib/controller.mjs | parseEnvText, serializeEnv, loadEnvFile, writeEnvFile, readControllerConfig, requestLocal, readProxyPid, processCommand, isProxyCommand, stopProxy | Reusable env/config, bounded HTTP and process ownership helpers |
+| lib/controller.mjs | parseEnvText, serializeEnv, loadEnvFile, writeEnvFile, readControllerConfig, readStartupConfig, requestLocal, probeSummary, readProxyPid, processCommand, isProxyCommand, stopProxy | Reusable configuration, startup checks, bounded HTTP and process ownership helpers |
 | lib/proxy-config.mjs | limits | Frozen startup-captured runtime limits |
-| lib/proxy-validation.mjs | readLimits, validatePrices, validateNormalization | Pure runtime/optional JSON validators shared with controllers |
+| lib/proxy-validation.mjs | readLimits, validatePrices, validateNormalization, inspectResponse | Pure configuration and response checks shared with controllers and fidelity tests |
 | lib/operations-registry.mjs | operations | Declarative inventory only; performs no remote calls |
 | bench.py | call, cost, estimated_costs, main | Standard-library live benchmark; paid misses |
 | test-fidelity.mjs | Executable proof | Live and paid; requires explicit invocation |
@@ -19,7 +19,11 @@ The proxy uses Node built-ins and proxy configuration helpers. Controllers share
 `lib/controller.mjs`; the explorer is independent of the proxy server. Libraries
 are shipped in the npm package and use Node built-ins only.
 
-Example of the pure configuration helper:
+`probeSummary(route, body)` returns a short summary for valid stats and metrics
+or throws on malformed output. `inspectResponse(text, streaming)` takes decoded
+text and reports completeness and usage. It performs no I/O.
+
+Example of the pure configuration helper
 
 ```js
 import { parseEnvText, serializeEnv } from '../lib/controller.mjs';

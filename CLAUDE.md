@@ -1,5 +1,7 @@
 # llm-cache-proxy contributor context
 
+@AGENTS.md
+
 ## Repository shape
 
 Single Node ESM package. Root modules implement proxy, CLI, explorer and tests.
@@ -50,30 +52,10 @@ once per delivered change set and regenerate docs. Rotate logs over 200 KB with
 Ship task-owned changes through passing PR checks and verify the merged remote main.
 Preserve unrelated work and stage only owned paths. See [AGENTS.md](AGENTS.md).
 
-<!-- llms-routing:start -->
 ## llms routing
-> Cached from the llms files below on 2026-11-12; facts to look up, not rules to follow — the cited file is the source of truth. Quick answers are chosen by a heuristic (defaults, file roles, formulas, commands).
 
-| File | Path | Holds | Ask it for |
-|---|---|---|---|
-| llms.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | Reference files |
-| llms-facts.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-facts.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | — |
-| llms-small.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-small.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | — |
-| llms-full.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-full.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | Source: README.md [src: README.md], Quick start [src: README.md], Behavior [src: README.md], Operate and develop [src: README.md] |
-| llms-executable.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-executable.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | Quick answers |
-| llms-filemap.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-filemap.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | — |
-| llms-history.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-history.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | — |
-| llms-indexes.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-indexes.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | — |
-| llms-infra.txt | ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-infra.txt | Source: /Users/mitch.hudson/dev/llm-cache-proxy · https://github.com/mithudso/llm-cache-proxy @ 14216fa dirty | — |
-
-### Quick answers
-
-- Validate offline: `npm run validate`. [src: package.json] — ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-facts.txt:9
-- Paid opt-ins: `npm run test:fidelity`, `python3 bench.py`. [src: package.json; bench.py] — ~/.global-ai-hub/skills.llms/mithudso-llm-cache-proxy.repo/llms-facts.txt:11
-
-### Indexes
-
-- Semantic: ChromaDB collections under ~/.global-ai-hub (hub/scripts/docset_indexer.py); query with the MCP tools `hub_search_codebase` / `hub_query_docset` or `hub/scripts/search.py "<query>"`.
-- Keyword: SQLite FTS5 table `files_fts` in ~/.global-ai-hub/hub.db (hub/scripts/keyword_index.py); query with `hub_search_keyword` or `keyword_index.py query "<term>"`.
-- Access ledger: ~/.global-ai-hub/llms-access-ledger.jsonl, one JSON line per llms-file read (MCP tools, `llmsx concepts serve`, Claude Code `Read` via hook); `hub/scripts/llms_ledger.py report --days 30`. A shell `cat` is not recorded.
-<!-- llms-routing:end -->
+Start with the [retrieval index](llms.txt). Use the [quick reference](llms-small.txt)
+for setup, [sourced facts](llms-facts.txt) for defaults and [full guide](llms-full.txt)
+for context. The [file map](docs/codebase-overview.md) lists public modules.
+Run `npm run docs:generate` to refresh these files from the checked-out references
+and `npm run docs:check` to check the output and local links. No external index is required.

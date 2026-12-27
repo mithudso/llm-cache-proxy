@@ -57,3 +57,51 @@ test('malformed metadata is tolerated and explicit invalidation deletes its pair
   assert.equal(f.run('--invalidate', f.key).status, 0);
   assert.deepEqual(fs.readdirSync(f.entries), []);
 });
+
+test('view limits the read itself to the preview and treats invalid token counts as zero', t => {
+  const f = fixture(t);
+  const model = { model: 'offline', usage: { input_tokens: 'many', output_tokens: 3 } };
+  fs.writeFileSync(path.join(f.entries, f.key + '.json'), JSON.stringify(model));
+  fs.writeFileSync(path.join(f.entries, f.key + '.bin'), 'x'.repeat(600) + 'trailing');
+  const script = `
+    import fs from 'node:fs';
+    const read = fs.readFileSync;
+    fs.readFileSync = (file, ...args) => {
+      if (String(file).endsWith('.bin')) throw new Error('full body read');
+      return read(file, ...args);
+    };
+    await import(${JSON.stringify(new URL('./cache-explorer.mjs', import.meta.url).href)});
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script, explorer, '--view', f.key],
+    { env: { ...process.env, HOME: f.home }, encoding: 'utf8', timeout: 5000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.endsWith('x'.repeat(600) + '\n'));
+  assert.match(result.stdout, /tokens:0\+3/);
+  assert.doesNotMatch(result.stdout, /many|trailing/);
+});
+
+test('a refreshed empty selection can inspect the first entry and reports concurrent removal', t => {
+  const f = fixture(t);
+  const script = `
+    import fs from 'node:fs';
+    import { EventEmitter } from 'node:events';
+    const file = ${JSON.stringify(path.join(f.entries, f.key + '.bin'))};
+    fs.unlinkSync(file);
+    const input = Object.assign(new EventEmitter(), { isTTY: true, resume() {}, setRawMode() {}, setEncoding() {} });
+    Object.defineProperty(process, 'stdin', { value: input });
+    await import(${JSON.stringify(new URL('./cache-explorer.mjs', import.meta.url).href)});
+    input.emit('data', 'j');
+    fs.writeFileSync(file, 'preview');
+    input.emit('data', 'r');
+    input.emit('data', '\\r');
+    input.emit('data', ' ');
+    fs.unlinkSync(file);
+    fs.unlinkSync(file.replace(/\\.bin$/, '.json'));
+    input.emit('data', 'd');
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script, explorer],
+    { env: { ...process.env, HOME: f.home }, encoding: 'utf8', timeout: 5000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /preview/);
+  assert.match(result.stdout, /already removed/);
+});

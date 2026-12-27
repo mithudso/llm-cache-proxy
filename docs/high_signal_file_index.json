@@ -208,6 +208,7 @@
     "layer": "runtime",
     "exports": [],
     "depends_on": [
+      "lib/controller.mjs",
       "lib/proxy-validation.mjs"
     ],
     "patterns": []
@@ -273,9 +274,7 @@
     "purpose": "Maintained project reference.",
     "layer": "docs",
     "exports": [],
-    "depends_on": [
-      "lib/controller.mjs"
-    ],
+    "depends_on": [],
     "patterns": []
   },
   {
@@ -475,12 +474,16 @@
       "writeEnvFile",
       "readControllerConfig",
       "requestLocal",
+      "probeSummary",
       "readProxyPid",
+      "readStartupConfig",
       "processCommand",
       "isProxyCommand",
       "stopProxy"
     ],
-    "depends_on": [],
+    "depends_on": [
+      "lib/proxy-validation.mjs"
+    ],
     "patterns": []
   },
   {
@@ -512,7 +515,8 @@
     "exports": [
       "readLimits",
       "validatePrices",
-      "validateNormalization"
+      "validateNormalization",
+      "inspectResponse"
     ],
     "depends_on": [],
     "patterns": []
@@ -646,7 +650,8 @@
     "layer": "test",
     "exports": [],
     "depends_on": [
-      "test-helpers.mjs"
+      "test-helpers.mjs",
+      "proxy-a.mjs"
     ],
     "patterns": []
   },
@@ -805,6 +810,7 @@
     "layer": "test",
     "exports": [],
     "depends_on": [
+      "lib/proxy-validation.mjs",
       "lib/controller.mjs"
     ],
     "patterns": []

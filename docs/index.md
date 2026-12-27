@@ -40,7 +40,7 @@ No pages yet.
 
 ## history
 
-No pages yet.
+- [[code-deep-optimizer-2026-12-26]] — replay, controller and retrieval checks
 
 ---
 

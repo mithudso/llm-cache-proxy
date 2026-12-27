@@ -15,10 +15,10 @@ async function fixture(fn) {
   try { return await fn({ dir, cache }); }
   finally { await fs.rm(dir, { recursive: true, force: true }); }
 }
-function run(command, dir, { answers, timeout = 5000, endInput = false } = {}) {
+function run(command, dir, { answers, timeout = 5000, endInput = false, searchPath = process.env.PATH } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [cli, command], {
-      cwd: dir, env: { HOME: dir, USERPROFILE: dir, PATH: process.env.PATH },
+      cwd: dir, env: { HOME: dir, USERPROFILE: dir, PATH: searchPath },
       detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'],
     });
     if (endInput) child.stdin.end();
@@ -116,6 +116,16 @@ test('stop preserves a pidfile belonging to another process and never signals it
   assert.equal(await fs.readFile(pidfile, 'utf8'), '12345');
 }));
 
+test('stop preserves a live PID when ps cannot identify it', { skip: process.platform === 'win32' }, () => fixture(async ({ dir, cache }) => {
+  const pidfile = path.join(cache, 'proxy.pid');
+  await fs.writeFile(pidfile, String(process.pid));
+  await fs.writeFile(path.join(dir, 'ps'), '#!/bin/sh\nexit 1\n', { mode: 0o700 });
+  const result = await run('stop', dir, { searchPath: dir });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /verify/);
+  assert.equal(await fs.readFile(pidfile, 'utf8'), String(process.pid));
+}));
+
 test('stop verifies the exact proxy command before signaling and removes its pidfile', () => fixture(async ({ cache }) => {
   const { stopProxy } = await import('./lib/controller.mjs');
   const pidfile = path.join(cache, 'proxy.pid');
@@ -164,7 +174,9 @@ test('installed CLI starts and stops its own isolated proxy', { skip: process.pl
   try {
     const started = await run('on', dir);
     assert.equal(started.code, 0, started.stderr);
-    assert.match(started.stdout, new RegExp(`ready on http://localhost:${port}`));
+    assert.match(started.stdout, new RegExp(`ready on http://127[.]0[.]0[.]1:${port}`));
+    assert.match(started.stdout, /CACHE_AUTH_TOKEN/);
+    assert.doesNotMatch(started.stdout, /synthetic-token|API_KEY=anything/);
     pid = Number(await fs.readFile(path.join(cache, 'proxy.pid'), 'utf8'));
     const stats = await run('stats', dir);
     assert.equal(stats.code, 0, stats.stderr);
@@ -217,4 +229,46 @@ test('setup reports closed input as failure without writing credentials', () => 
   assert.equal(result.code, 1);
   assert.match(result.stderr, /input closed/i);
   await assert.rejects(fs.stat(path.join(cache, '.env')), { code: 'ENOENT' });
+}));
+
+test('setup preserves optional settings without copying the fallback environment', () => fixture(async ({ dir, cache }) => {
+  const target = path.join(cache, '.env');
+  await fs.writeFile(path.join(dir, '.env'), 'UNRELATED=ignored\n');
+  await fs.writeFile(target, 'CACHE_AUTH_TOKEN=synthetic-token\nCACHE_MAX_MONITORS=8\n');
+  const result = await run('setup', dir, { answers: ['sk-ant-synthetic', '', '', '', ''] });
+  assert.equal(result.code, 0, result.stderr);
+  const saved = await fs.readFile(target, 'utf8');
+  assert.match(saved, /CACHE_MAX_MONITORS="8"/);
+  assert.match(saved, /CACHE_AUTH_TOKEN="synthetic-token"/);
+  assert.doesNotMatch(saved, /UNRELATED/);
+}));
+
+test('setup rejects TTL values outside the proxy millisecond range', () => fixture(async ({ dir, cache }) => {
+  const result = await run('setup', dir, { answers: ['sk-ant-synthetic', '', '99999999999999', '', ''] });
+  assert.equal(result.code, 1);
+  assert.match(result.stderr, /CACHE_TTL_SEC/);
+  await assert.rejects(fs.stat(path.join(cache, '.env')), { code: 'ENOENT' });
+}));
+
+test('controller probes the same localhost address family as the proxy', async () => {
+  const { readControllerConfig } = await import('./lib/controller.mjs');
+  assert.equal(readControllerConfig({ CACHE_HOST: 'localhost' }).requestHost, 'localhost');
+});
+
+test('validate identifies malformed stats and a metrics comment without a counter', () => fixture(async ({ dir, cache }) => {
+  await withServer(async port => {
+    await fs.writeFile(path.join(cache, '.env'), `CACHE_PORT=${port}\nANTHROPIC_API_KEY_REAL=sk-ant-synthetic\n`);
+    const result = await run('validate', dir);
+    assert.equal(result.code, 1, result.stdout + result.stderr);
+    assert.match(result.stdout, /invalid stats fields/);
+    assert.match(result.stdout, /missing llm_cache_calls_total counter/);
+    assert.match(result.stdout, /Result: 2 error/);
+  }, (req, res) => res.end(req.url === '/metrics' ? '# TYPE llm_cache_calls_total counter' : '{}'));
+}));
+
+test('explicit help succeeds while unknown commands still fail', () => fixture(async ({ dir }) => {
+  const help = await run('--help', dir);
+  assert.equal(help.code, 0);
+  assert.match(help.stdout, /usage:/);
+  assert.equal((await run('unknown', dir)).code, 1);
 }));

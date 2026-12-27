@@ -221,3 +221,33 @@ test('client abort tears down the upstream without crashing the proxy', async ()
   await sleep(80);
   assert.equal((await get(P.port, '/health')).status, 200);
 });
+
+test('usage comes from provider fields, never matching token names in tool arguments', async () => {
+  const usage = { input_tokens: 12, output_tokens: 7 };
+  const payload = JSON.stringify({
+    usage, content: [{ type: 'tool_use', input: { input_tokens: 99, output_tokens: 88 } }],
+  });
+  assert.deepEqual(P.mod.usageFrom(payload), usage);
+  const events = [
+    'event: message_start\ndata: {"message":{"usage":{"input_tokens":12,"output_tokens":1}}}',
+    'event: message_delta\ndata: {"usage":{"output_tokens":7}}',
+    'event: message_stop\ndata: {}',
+    ': keep-alive',
+  ].join('\r\n\r\n') + '\r\n\r\n';
+  assert.deepEqual(P.mod.usageFrom(events), usage);
+  P.setResponder((req, res, raw, state) => {
+    state.count++;
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.end(events);
+  });
+  const body = uniq({ stream: true });
+  const before = P.mod.statsObj().session;
+  await post(P.port, body);
+  await P.waitForEntry(body);
+  const hit = await post(P.port, body);
+  assert.equal(hit.xcache, 'HIT');
+  assert.equal(hit.buf.toString(), events);
+  const after = P.mod.statsObj().session;
+  assert.equal(after.tokens_spent - before.tokens_spent, 19);
+  assert.equal(after.tokens_saved - before.tokens_saved, 19);
+});
