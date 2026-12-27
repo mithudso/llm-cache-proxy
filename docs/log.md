@@ -24,3 +24,5 @@ Append-only. Newest entries at the bottom.
 - Checked the merged sources at `16157ba` against the tested tree. Updated
   [[agent-client-support]] and [[code-deep-optimizer-2026-12-26]] with source
   locations, test counts and remaining verification limits.
+- Corrected a race in the offline fixture exposed by the follow-up CI run.
+  A waiting client's error no longer counts as an extra upstream completion.

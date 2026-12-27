@@ -8,7 +8,6 @@ sources:
   - ext: https://github.com/mithudso/llm-cache-proxy/pull/38
   - code: proxy-stream-errors.test.mjs
   - code: cachectl.test.mjs
-  - code: test-helpers.mjs
 verified_at: 16157ba
 ---
 
@@ -28,6 +27,13 @@ examples and six Python tests. Proxy coverage reached 98.33% of lines,
 93.62% of branches and 97.50% of functions. The isolated package contained
 38 files matching the reviewed source. CI passed on Node 18, 22 and 24.
 The merged tree at `16157ba` matched the tested tree byte for byte.
+
+The subsequent documentation check exposed a timing issue in the test
+harness. A shared failure can complete two client calls from one upstream
+request. The fixture now waits for both client records while counting only
+the original request as upstream work. A regression holds the next response
+open to verify that the wait cannot return early. The stream suite then
+passed ten consecutive runs.
 
 ## Changes to observable behavior
 

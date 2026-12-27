@@ -9,6 +9,9 @@
 - PR #38 merged at `16157ba`. Its tree matched the reviewed candidate. The
   offline gate passed 163 Node, 12 example and 6 Python tests. CI passed on
   Node 18, 22 and 24. Publishing and paid runs remain separate.
+- Follow-up CI exposed an early return in the test harness after a shared
+  failure. Added a held-response regression, counted only upstream metrics
+  for upstream completion and passed ten repeated stream-suite runs.
 - The two independent reviews reached their limit. Recheck the 11 partial
   ledger entries in the next review. The fixes passed their regressions.
 - Legacy partial matches may persist until expiry. Do not clear a user's cache
